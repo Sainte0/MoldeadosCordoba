@@ -7,7 +7,7 @@ import { api, nroTicket, useSesion, verFecha, verMomento } from '../api';
 import { useFiltros } from '../filtros';
 import { useChoferes, useClientes, useEmpresa, useVariantes } from '../datos';
 import { Muestra } from '../MapleVista';
-import { Aviso, Cabecera, Campo, Cargando, Confirmar, Dialogo, Entrada, Opciones, Volver } from '../ui';
+import { Aviso, Cabecera, Campo, Cargando, Confirmar, Dialogo, Entrada, Opciones, Volver, Vacio } from '../ui';
 import { useStockPallets } from './Plastificar';
 
 // Orden de venta (pedido N° 01, punto 3): el gerente la emite desde la compu, queda abierta en la pantalla de carga,
@@ -34,7 +34,7 @@ export function Ordenes() {
       <div className="pestanas" role="group" aria-label="Estado">
         {([['abierta', 'Para cargar'], ['cerrada', 'Cerradas'], ['cancelada', 'Canceladas']] as const).map(([v, t]) => <button key={v} aria-pressed={f.estado === v} onClick={() => setF({ estado: v })}>{t}</button>)}
       </div>
-      {isLoading ? <Cargando /> : !data?.length ? <div className="hoja vacio"><p>{f.estado === 'abierta' ? 'No hay órdenes para cargar.' : 'No hay órdenes acá.'}</p></div> : (
+      {isLoading ? <Cargando /> : !data?.length ? f.estado === 'abierta' ? <div className="hoja"><Vacio titulo="No hay órdenes para cargar" accion={puede('ventas', 3) && { a: '/ordenes/nueva', texto: 'Nueva orden' }} recorrido="orden">Cuando el gerente emite una orden de venta (cliente y qué se lleva), aparece acá. En la zona de carga se abre y se escanea cada pallet al subirlo al camión; con el último se cierra sola.</Vacio></div> : <div className="hoja vacio"><p>No hay órdenes acá.</p></div> : (
         <div className="hoja filas">
           {data.map((o) => (
             <Link key={o.id} to={`/ordenes/${o.numero}`} className="fila">
@@ -400,7 +400,7 @@ export function OrdenCarga() {
     <div className="ancho carga" style={{ display: 'grid', gap: 18 }}>
       <div className="no-imprimir" style={{ display: 'grid', gap: 18 }}>
         <Volver a="/ordenes" texto="Órdenes" />
-        <Cabecera titulo={`${o.cliente}`} bajada={`Orden ${nroTicket(o.numero)} · ${o.chofer ? `${o.chofer}${o.patente ? ` (${o.patente})` : ''}` : 'sin chofer'}${puede('ventas') ? ` · ${verCondicion(o.condicionPago, o.porcentajeCuenta1)}` : ''}`}>
+        <Cabecera titulo={`${o.cliente}`} dato bajada={`Orden ${nroTicket(o.numero)} · ${o.chofer ? `${o.chofer}${o.patente ? ` (${o.patente})` : ''}` : 'sin chofer'}${puede('ventas') ? ` · ${verCondicion(o.condicionPago, o.porcentajeCuenta1)}` : ''}`}>
           <div className="acciones-titulo">
             {o.estado === 'cerrada' && <button className="boton primario" onClick={() => window.print()}><Printer size={18} aria-hidden /> Imprimir orden</button>}
           </div>

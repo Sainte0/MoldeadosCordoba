@@ -1,10 +1,11 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArrowLeft, Check, Info, Pencil, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleHelp, Info, Pencil, PlayCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, useSesion } from './api';
 import { nombreDeRuta, rutaAnterior } from './navegacion';
+import { hayRecorrido, iniciarRecorrido } from './Recorrido';
 
 // Componentes propios. Sin librerías de UI: todo lo de acá se pensó para tocar con el dedo en planta.
 
@@ -60,6 +61,26 @@ export function Opciones<T>({ opciones, valor, onChange, columnas }: { opciones:
 export function Aviso({ children, ok }: { children: ReactNode; ok?: boolean }) {
   if (!children) return null;
   return <div className={`aviso${ok ? ' ok' : ''}`} role={ok ? 'status' : 'alert'}>{children}</div>;
+}
+
+/**
+ * Lista vacía que enseña: qué es lo que va acá, de dónde sale y el botón para hacerlo (más "Mostrame cómo" si hay
+ * recorrido). Un "Todavía no hay nada" solo no le dice a nadie de planta qué hacer.
+ */
+export function Vacio({ titulo, children, accion, recorrido }: { titulo: string; children?: ReactNode; accion?: { a: string; texto: string } | false; recorrido?: string }) {
+  const guia = recorrido && hayRecorrido(recorrido);
+  return (
+    <div className="vacio">
+      <p><b>{titulo}</b></p>
+      {children && <p className="chico" style={{ maxWidth: 420 }}>{children}</p>}
+      {(accion || guia) && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {accion && <Link to={accion.a} className="boton primario">{accion.texto}</Link>}
+          {guia && <button type="button" className="boton secundario" onClick={() => iniciarRecorrido(recorrido, accion ? accion.texto : titulo)}>Mostrame cómo</button>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Cargando() {
@@ -222,12 +243,51 @@ export function MasFiltros({ activos, resumen, children }: { activos: number; re
   );
 }
 
+/**
+ * "?" al lado de un título: qué es esto y cómo se usa, ahí mismo (sin ir a Ayuda). `guias`: ids de guias.ts; sin ids,
+ * las de la pantalla actual. Las guías se cargan recién al tocar, para no sumar su texto a la carga inicial.
+ */
+export function QueEs({ titulo, texto, guias }: { titulo: string; texto?: ReactNode; guias?: string[] }) {
+  const { pathname } = useLocation();
+  const [lista, setLista] = useState<import('./guias').Guia[] | null>(null);
+  const abrir = async () => {
+    const { GUIAS, aplica } = await import('./guias');
+    // Las de "Primeros pasos" (instalar, entrar…) valen para '/' pero no explican el inicio: solo la del inicio.
+    setLista(guias ? guias.flatMap((id) => GUIAS.filter((g) => g.id === id)) : GUIAS.filter((g) => aplica(g, pathname) && (pathname !== '/' || g.id === 'inicio')));
+  };
+  const cerrar = () => setLista(null);
+  return (
+    <>
+      <button type="button" className="que-es" onClick={abrir} aria-label={`Qué es ${titulo} y cómo se usa`}><CircleHelp size={20} aria-hidden /></button>
+      {lista && (
+        <Dialogo titulo={titulo} onCerrar={cerrar}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            {texto && <p>{texto}</p>}
+            {lista.map((g, i) => (
+              <details key={g.id} className="hoja guia" open={i === 0}>
+                <summary>{g.titulo}</summary>
+                <div className="guia-cuerpo">
+                  {hayRecorrido(g.id) && <button type="button" className="boton secundario" onClick={() => { cerrar(); iniciarRecorrido(g.id, g.titulo); }}><PlayCircle size={18} aria-hidden /> Mostrame cómo</button>}
+                  <ol>{g.pasos.map((s, j) => <li key={j}>{s}</li>)}</ol>
+                </div>
+              </details>
+            ))}
+            {!texto && !lista.length && <p className="tenue">Todavía no hay una guía para esta pantalla. Mirá en Ayuda.</p>}
+            <button type="button" className="boton primario" onClick={cerrar}>Entendido</button>
+          </div>
+        </Dialogo>
+      )}
+    </>
+  );
+}
+
 /** `dato`: la bajada es información (ej. el período), no una explicación: se ve también en el iPhone. */
 export function Cabecera({ titulo, bajada, dato, children }: { titulo: string; bajada?: ReactNode; dato?: boolean; children?: ReactNode }) {
   return (
     <header className="cabecera">
       <div>
-        <h1>{titulo}</h1>
+        {/* En el iPhone la bajada explicativa se esconde: el "?" la muestra junto con la guía de la pantalla. */}
+        <h1 className="con-que-es">{titulo}<QueEs titulo={titulo} texto={dato ? undefined : bajada} /></h1>
         {bajada && <p className={dato ? 'tenue' : 'tenue explicacion'}>{bajada}</p>}
       </div>
       {children}

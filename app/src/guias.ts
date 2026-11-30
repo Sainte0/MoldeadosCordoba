@@ -12,6 +12,9 @@ export interface Guia {
   palabras: string;
 }
 
+/** La guía corresponde a esa pantalla (`pantallas` son prefijos de ruta; '/' es solo el inicio). */
+export const aplica = (g: Guia, path: string) => g.pantallas.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p.endsWith('/') ? p : p + '/') || path.startsWith(p + '?')));
+
 export const GUIAS: Guia[] = [
   {
     id: 'instalar', area: 'Primeros pasos', titulo: 'Instalar el sistema en el iPhone o el iPad', pantallas: ['/'],
@@ -146,6 +149,17 @@ export const GUIAS: Guia[] = [
     ],
   },
 
+  {
+    id: 'produccion', area: 'Planta', titulo: 'Cargar la producción del turno', pantallas: ['/produccion'],
+    palabras: 'parte produccion turno maquina horas paquetes consumo receta operario',
+    pasos: [
+      'Es opcional: sirve para saber cuánta materia prima se gastó y cuánto cuesta cada maple. El stock de pallets no depende de esto.',
+      'En Planta › Producción tocá "Cargar producción".',
+      'Elegí el turno (mañana o tarde), la máquina y el maple que se hizo.',
+      'Marcá quiénes trabajaron, cuántas horas anduvo la máquina y cuántos paquetes de 60 salieron.',
+      'Si se usó la receta de siempre, confirmá; si no, corregí lo que se gastó de cartón, tinta o aglutinante.',
+    ],
+  },
   {
     id: 'qr', area: 'Planta', titulo: 'Ver un pallet escaneando su QR', pantallas: ['/palets/', '/escanear'],
     palabras: 'qr escanear camara trazabilidad historia etiqueta',

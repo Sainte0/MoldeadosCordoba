@@ -5,7 +5,7 @@ import { ArrowRight, BookOpen, FileDown, Pencil, PlayCircle, Plus, Printer } fro
 import { api, useSesion, verMomento } from '../api';
 import { useDemorado, useFiltros } from '../filtros';
 import { useEmpresa } from '../datos';
-import { GUIAS, normalizar, type Guia } from '../guias';
+import { GUIAS, aplica, normalizar, type Guia } from '../guias';
 import { hayRecorrido, iniciarRecorrido } from '../Recorrido';
 import { Aviso, Buscador, Cabecera, Campo, Confirmar, Dialogo, Entrada } from '../ui';
 
@@ -14,7 +14,6 @@ type Imprimir = { guias: Guia[]; procedimientos: Procedimiento[]; titulo: string
 
 const AREAS = ['Primeros pasos', 'Planta', 'Ventas', 'Compras', 'Plata', 'Tablero', 'Ajustes'] as const;
 const pasosDe = (p: Procedimiento) => p.pasos.split('\n').map((s) => s.trim()).filter(Boolean);
-const aplica = (g: Guia, path: string) => g.pantallas.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p.endsWith('/') ? p : p + '/') || path.startsWith(p + '?')));
 
 /** Centro de ayuda: guías del sistema y procedimientos de la planta, con buscador y descarga en PDF. */
 export function Ayuda() {

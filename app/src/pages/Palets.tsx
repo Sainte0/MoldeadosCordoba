@@ -8,7 +8,7 @@ import { useStockPallets } from './Plastificar';
 import { EnLaFabrica } from './Planilla';
 import { Muestra } from '../MapleVista';
 import { BotonExportar } from './Exportar';
-import { Buscador, Cabecera, Cargando } from '../ui';
+import { Buscador, Cabecera, Cargando, Vacio } from '../ui';
 import { Estado } from '../Estado';
 
 interface PaletFila { suelto: boolean; ventaId: string | null; remito: number | null; cliente: string | null; id: string; numero: number; paquetes: number; ancho: number; largo: number; alto: number; vehiculo: Vehiculo | null; destino: string | null; armadoAt: string; anuladoAt: string | null; codigo: string; variante: string; colorHex: string | null; maplesPorPaquete: number }
@@ -42,7 +42,7 @@ export function Palets() {
           </div>
           <div style={{ flex: 1, minWidth: 220 }}><Buscador placeholder="Buscar n.º de pallet, maple o cliente" value={f.q} onChange={(e) => setF({ q: e.target.value })} aria-label="Buscar pallets" /></div>
         </div>
-        {isLoading ? <Cargando /> : !palets?.length ? <div className="hoja vacio"><p>{f.q ? 'No hay pallets con esa búsqueda.' : f.estado === 'listos' ? 'No hay pallets en la fábrica. Entran desde "Pallet terminado".' : f.estado === 'vendidos' ? 'Todavía no se vendió ningún pallet.' : 'Todavía no se cargó ningún pallet.'}</p></div> : (
+        {isLoading ? <Cargando /> : !palets?.length ? f.q ? <div className="hoja vacio"><p>No hay pallets con esa búsqueda.</p></div> : f.estado === 'vendidos' ? <div className="hoja"><Vacio titulo="Todavía no se vendió ningún pallet">Un pallet pasa a vendido cuando se escanea al cargar el camión de una orden de venta.</Vacio></div> : <div className="hoja"><Vacio titulo="No hay pallets en la fábrica" accion={puede('produccion', 2) && { a: '/plastificar', texto: 'Anotar un pallet' }} recorrido="palet">Cada pallet que sale de la plastificadora se anota con "Pallet terminado" y entra acá, con su etiqueta QR.</Vacio></div> : (
           <div className="hoja filas">
             {palets.map((p) => (
               <Link key={p.id} to={`/palets/${p.numero}`} className={`fila${p.anuladoAt ? ' anulada' : ''}`}>

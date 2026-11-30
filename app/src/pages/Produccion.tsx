@@ -6,7 +6,7 @@ import { api, hoy, nroTicket, useSesion, verFecha } from '../api';
 import { useDemorado, useFiltros } from '../filtros';
 import { Muestra } from '../MapleVista';
 import { BotonExportar } from './Exportar';
-import { Buscador, Cabecera, Cargando, Entrada } from '../ui';
+import { Buscador, Cabecera, Cargando, Entrada, Vacio } from '../ui';
 
 interface Resumen {
   produccion: { maquina: string; codigo: string; variante: string; colorHex: string | null; partes: number; minutos: number; paquetes: number; pulpeadas: number; maples: number; paquetesTeoricos: number | null }[];
@@ -114,7 +114,7 @@ export function Produccion() {
           <h3>Partes</h3>
           <div style={{ flex: 1, minWidth: 220 }}><Buscador placeholder="Buscar código, máquina o número" value={f.q} onChange={(e) => setF({ q: e.target.value })} aria-label="Buscar producción" /></div>
         </div>
-        {isLoading ? <Cargando /> : !partes?.length ? <div className="hoja vacio"><p>No hay producción cargada en estas fechas.</p></div> : (
+        {isLoading ? <Cargando /> : !partes?.length ? <div className="hoja"><Vacio titulo="No hay producción cargada en estas fechas" accion={puede('produccion', 2) && { a: '/produccion/nuevo', texto: 'Cargar producción' }}>Lo que hizo cada máquina en el turno: maple, horas y paquetes. Sirve para calcular el consumo de materia prima y los costos.</Vacio></div> : (
           <div className="hoja filas">
             {partes.map((p) => (
               <Link key={p.id} to={`/produccion/${p.numero}`} className={`fila${p.anuladoAt ? ' anulada' : ''}`}>

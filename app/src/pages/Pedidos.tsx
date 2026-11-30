@@ -7,7 +7,7 @@ import { api, hoy, nroTicket, useSesion, verFecha } from '../api';
 import { useStockMaples, type Cliente } from '../datos';
 import { useDemorado, useFiltros, useUrlConNumero } from '../filtros';
 import { Muestra } from '../MapleVista';
-import { Asistente, Aviso, Buscador, Cabecera, Campo, Cargando, Dialogo, Entrada, EntradaNumero, Opciones, Volver, type Paso } from '../ui';
+import { Asistente, Aviso, Buscador, Cabecera, Campo, Cargando, Dialogo, Entrada, EntradaNumero, Opciones, Volver, type Paso, Vacio } from '../ui';
 import { ElegirCliente, asegurarCliente } from './ElegirCliente';
 
 interface PedidoFila { id: string; numero: number; estado: 'abierto' | 'entregado' | 'cancelado'; fechaEntrega: string | null; vehiculo: Vehiculo | null; clienteId: string; cliente: string; paquetes: number; despachado: number; resumen: string }
@@ -38,7 +38,7 @@ export function Pedidos() {
         </div>
         <div style={{ flex: 1, minWidth: 220 }}><Buscador placeholder="Buscar cliente o n.º de pedido" value={f.q} onChange={(e) => setF({ q: e.target.value })} aria-label="Buscar pedidos" /></div>
       </div>
-      {isLoading ? <Cargando /> : !data?.length ? <div className="hoja vacio"><p>{f.estado === 'abierto' ? 'No hay pedidos por entregar.' : 'No hay pedidos con estos filtros.'}</p></div> : (
+      {isLoading ? <Cargando /> : !data?.length ? f.estado === 'abierto' ? <div className="hoja"><Vacio titulo="No hay pedidos por entregar" accion={puede('ventas', 2) && { a: '/pedidos/nuevo', texto: 'Nuevo pedido' }}>Un pedido es lo que un cliente encarga para más adelante. Cuando llega el día, se convierte en orden de venta y se carga el camión.</Vacio></div> : <div className="hoja vacio"><p>No hay pedidos con estos filtros.</p></div> : (
         <div className="hoja filas">
           {data.map((p) => (
             <Link key={p.id} to={`/pedidos/${p.numero}`} className="fila">

@@ -28,6 +28,14 @@ export const RECORRIDOS: Record<string, PasoRecorrido[]> = {
     { ruta: '/plastificar', en: '.tecla-grupo', texto: 'Tocá tamaño, color y alto. Botones grandes, nada para escribir.' },
     { en: '.tecla-confirmar', texto: 'Confirmar: el pallet entra al stock y sale la etiqueta con su QR para pegar en el film.' },
   ],
+  pedidos: [
+    { ruta: '/pedidos/nuevo', en: '.paso-cuerpo', texto: 'Elegí el cliente que encarga. Si es nuevo, con el nombre alcanza.' },
+    { en: SIGUIENTE, texto: 'Después: qué maples y cuántos (te avisa si hay stock o falta producir), para cuándo y en qué lo buscan. Queda en Pedidos hasta que se entregue todo.' },
+  ],
+  produccion: [
+    { ruta: '/produccion/nuevo', en: '.paso-cuerpo .opciones, .paso-cuerpo', texto: 'Elegí el turno: mañana o tarde.' },
+    { en: SIGUIENTE, texto: 'Después: la máquina, el maple, quiénes trabajaron, las horas y los paquetes de 60 que salieron. Al final, si se usó la receta de siempre.' },
+  ],
   pesaje: [
     { ruta: '/pesaje', en: '.paso-cuerpo .opciones, .paso-cuerpo .tenue', texto: 'Elegí el proveedor del camión que está en la báscula. Tocándolo pasa solo al paso siguiente.' },
     { en: '[data-guia="nuevo"]', texto: 'Si es la primera vez que viene, "Es un proveedor nuevo": con el nombre alcanza. Se guarda recién al terminar la carga.' },

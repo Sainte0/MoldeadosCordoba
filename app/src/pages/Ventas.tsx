@@ -5,7 +5,7 @@ import { formatPesos, plural } from '@moldeados/shared/base';
 import { api, nroTicket, useSesion, verFecha } from '../api';
 import { useDemorado, useFiltros } from '../filtros';
 import { BotonExportar } from './Exportar';
-import { Buscador, Cabecera, Cargando, Entrada, MasFiltros } from '../ui';
+import { Buscador, Cabecera, Cargando, Entrada, MasFiltros, Vacio } from '../ui';
 
 /** "25 nov" en el año; "28 sept 2025" si es de otro año. */
 const fechaLista = (f: string) => {
@@ -48,7 +48,7 @@ export function Ventas() {
           <div style={{ alignSelf: 'end' }}><BotonExportar que="ventas" desde={desde} hasta={hasta} /></div>
         </MasFiltros>
       </div>
-      {isLoading ? <Cargando /> : !data?.length ? <div className="hoja vacio"><p>{f.cobro === 'pendientes' ? 'No hay ventas pendientes de cobro.' : `No hay ventas ${desde || hasta || q ? 'con estos filtros' : 'todavía'}.`}</p></div> : (
+      {isLoading ? <Cargando /> : !data?.length ? f.cobro !== 'pendientes' && !desde && !hasta && !q ? <div className="hoja"><Vacio titulo="Todavía no hay ventas" accion={puede('ventas', 3) && { a: '/ordenes/nueva', texto: 'Nueva orden de venta' }} recorrido="orden">Las ventas no se cargan a mano: se hace una orden de venta y, cuando se escanea el último pallet en el camión, la venta queda registrada sola.</Vacio></div> : <div className="hoja vacio"><p>{f.cobro === 'pendientes' ? 'No hay ventas pendientes de cobro.' : 'No hay ventas con estos filtros.'}</p></div> : (
         <>
           <p className="tenue chico" style={{ marginBottom: 8 }}>{vigentes.reduce((a, v) => a + v.maples, 0).toLocaleString('es-AR')} maples · {formatPesos(vigentes.reduce((a, v) => a + v.total, 0))} vendido{((d) => (d > 0 ? ` · ${formatPesos(d)} pendiente de cobro` : ''))(vigentes.reduce((a, v) => a + (v.cobro?.debe ?? 0), 0))}</p>
           <div className="hoja filas">

@@ -5,6 +5,7 @@ import { tareasDe } from '../navegacion';
 import { ALTOS_PALET, formatPesos } from '@moldeados/shared/base';
 import { api, hoy, nroTicket, useSesion, verFecha, verMomento } from '../api';
 import { Muestra } from '../MapleVista';
+import { QueEs, Vacio } from '../ui';
 import { porMaple, type StockPallet } from './Plastificar';
 
 // Hoy (el inicio): todo lo del día en una pantalla. Las órdenes para cargar, lo que hay en la fábrica por tipo y alto,
@@ -62,7 +63,7 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
 
       {verOrdenes && abiertas.length > 0 && (
         <section className="hoja">
-          <div className="fila"><h3>Para cargar</h3></div>
+          <div className="fila"><h3 className="con-que-es">Para cargar<QueEs titulo="Para cargar" guias={['carga', 'orden']} texto="Las órdenes de venta que esperan su camión. Tocá una para abrir la pantalla de carga y escanear cada pallet al subirlo; con el último, la orden se cierra sola y queda la venta." /></h3></div>
           {(ordenes ?? []).map((o) => (
             <Link key={o.id} to={`/ordenes/${o.numero}`} className="fila">
               <span><span className="principal">{o.cliente}</span><br /><span className="chico tenue">{o.detalle}{o.chofer ? ` · ${o.chofer}` : ''}</span></span>
@@ -76,20 +77,24 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
 
       {puede('produccion') && (
         <section className="hoja">
-          <div className="fila"><div><h3>{esHoy ? 'Pallets de hoy' : `Pallets del ${verFecha(fecha)}`}</h3><span className="chico tenue">{dia.pallets.length ? `${pallets(dia.pallets.length)} · ${dia.pallets.reduce((a, p) => a + p.maples, 0).toLocaleString('es-AR')} maples` : 'Los que salen de la plastificadora'}</span></div></div>
+          <div className="fila"><div><h3 className="con-que-es">{esHoy ? 'Pallets de hoy' : `Pallets del ${verFecha(fecha)}`}<QueEs titulo="Pallets de hoy" guias={['palet']} texto="Cada pallet que se termina de plastificar se anota en la Plastificadora (Pallet terminado): entra al stock y sale su etiqueta con QR. Acá ves los que se anotaron hoy." /></h3><span className="chico tenue">{dia.pallets.length ? `${pallets(dia.pallets.length)} · ${dia.pallets.reduce((a, p) => a + p.maples, 0).toLocaleString('es-AR')} maples` : 'Cada pallet que se termina de plastificar se anota acá'}</span></div></div>
           {dia.pallets.slice(0, todos ? undefined : 3).map((p) => (
             <Link key={p.id} to={`/palets/${p.numero}`} className="fila">
               <span className="con-muestra"><Muestra color={p.colorHex} /> <span><span className="principal">{p.codigo} de {p.alto}</span><br /><span className="chico tenue">N.º {nroTicket(p.numero)} · {hora(p.cargadoAt)}</span></span></span>
             </Link>
           ))}
           {dia.pallets.length > 3 && !todos && <button type="button" className="fila mostrar-mas" onClick={() => setTodos(true)}>Ver los {dia.pallets.length} de hoy</button>}
-          {!dia.pallets.length && <p className="chico tenue" style={{ padding: '0 18px 14px' }}>Todavía no salió ninguno{esHoy ? ' hoy' : ''}.</p>}
+          {!dia.pallets.length && (
+            <Vacio titulo={`Todavía no se anotó ningún pallet${esHoy ? ' hoy' : ''}`} accion={esHoy && puede('produccion', 2) && { a: '/plastificar', texto: 'Anotar un pallet' }} recorrido="palet">
+              Cuando un pallet sale de la plastificadora, se anota con "Pallet terminado": tamaño, color y alto. Entra al stock y sale la etiqueta con el QR para pegar en el film.
+            </Vacio>
+          )}
         </section>
       )}
 
       {puede('ventas') && dia.ventas.length > 0 && (
         <section className="hoja">
-          <div className="fila"><h3>Lo que se vendió</h3></div>
+          <div className="fila"><h3 className="con-que-es">Lo que se vendió<QueEs titulo="Lo que se vendió" guias={['orden', 'cuenta2']} texto="Las ventas del día. Se registran solas cuando se carga el último pallet de una orden de venta." /></h3></div>
           {dia.ventas.map((v) => (
             <Link key={v.id} to={`/ventas/${v.numero}`} className="fila">
               <span><span className="principal">{v.cliente}</span><br /><span className="chico tenue">{v.cuenta1 ? 'Cuenta 1' : 'Cuenta 2'} · {v.codigos ?? ''} · {v.maples.toLocaleString('es-AR')} maples</span></span>
@@ -106,13 +111,14 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
 
 /** Stock por tipo y alto (pedido 01): una fila por maple y una columna por alto, como lo cuentan en la planta. */
 export function EnLaFabrica({ stock }: { stock: StockPallet[] }) {
+  // ponytail: sin botón acá; el de "Anotar un pallet" ya está en Pallets de hoy (inicio) y en el listado (Stock).
   const grupos = porMaple(stock);
   const altos = [...new Set([...ALTOS_PALET, ...stock.map((s) => s.alto)])].sort((x, y) => y - x);
   const enCarga = stock.reduce((n, s) => n + s.enCarga, 0);
   const total = stock.reduce((n, s) => n + s.pallets, 0);
   return (
     <section className="hoja">
-      <div className="fila"><div><h3>En la fábrica</h3><span className="chico tenue">{total ? `${pallets(total)} listos para vender, ` : ''}por tipo y alto{enCarga ? ` · ${enCarga} ya en un camión cargando` : ''}</span></div></div>
+      <div className="fila"><div><h3 className="con-que-es">En la fábrica<QueEs titulo="En la fábrica" guias={['palet', 'qr']} texto="Los pallets listos para vender, contados por maple (fila) y por alto (columna). Suma cada pallet que se anota en la Plastificadora y resta cada uno que se escanea al cargar un camión." /></h3><span className="chico tenue">{total ? `${pallets(total)} listos para vender, ` : ''}por tipo y alto{enCarga ? ` · ${enCarga} ya en un camión cargando` : ''}</span></div></div>
       {grupos.length ? (
         <div className="tabla-scroll">
           <table className="tabla-stock">
@@ -133,7 +139,11 @@ export function EnLaFabrica({ stock }: { stock: StockPallet[] }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="chico tenue" style={{ padding: '0 18px 14px' }}>No hay pallets en la fábrica.</p>}
+      ) : (
+        <Vacio titulo="No hay pallets en la fábrica">
+          El stock se arma solo: cada pallet que se anota en la Plastificadora suma acá, y cada uno que se escanea al cargar un camión se descuenta.
+        </Vacio>
+      )}
     </section>
   );
 }
