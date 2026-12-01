@@ -139,7 +139,7 @@ export const GUIAS: Guia[] = [
     palabras: 'palet pallet etiqueta qr imprimir plastificar plastificadora film tablet alto stock terminado',
     pasos: [
       'En la tablet de la plastificadora, cuando terminás de plastificar un pallet, abrí Planta › Plastificadora (o "Pallet terminado" en Hoy).',
-      'Tocá 1) el tamaño (chico o grande), 2) el color (natural o rojo), 3) el alto (4, 5, 6 o 7) y 4) Confirmar. Te muestra en grande qué vas a cargar: "Sí, cargar e imprimir". No hay nada para escribir.',
+      'Tocá 1) el tamaño (chico o grande), 2) el color (natural o rojo), 3) el alto (5, 6, 7 u 8) y 4) Confirmar. Te muestra en grande qué vas a cargar: "Sí, cargar e imprimir". No hay nada para escribir.',
       'El pallet entra al stock en el momento y sale la etiqueta con su QR, el maple, el alto, los maples, la fecha y hora y el número de pallet. Pegala en el film.',
       'La elección queda puesta: si el siguiente es igual, solo tocás Confirmar.',
       'Cuentas: 1 paquete = 60 maples, cada camada son 6 paquetes (3 × 2). Un pallet de 7 = 42 paquetes = 2.520 maples.',

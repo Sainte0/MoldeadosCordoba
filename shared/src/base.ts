@@ -128,7 +128,7 @@ export const LABEL_VEHICULO: Record<Vehiculo, string> = { camioneta: 'Camioneta'
 export const PALET_DEFAULT = { ancho: 3, largo: 2, alto: 6 } as const;
 
 /** Altos con los que sale un pallet de la plastificadora. */
-export const ALTOS_PALET = [4, 5, 6, 7] as const;
+export const ALTOS_PALET = [5, 6, 7, 8] as const;
 
 // Condición de pago del cliente. Cuenta 1 = con factura, Cuenta 2 = sin factura (en pantalla solo se dice Cuenta 1/2).
 export const CONDICIONES = ['cuenta1', 'cuenta2', 'mixta'] as const;

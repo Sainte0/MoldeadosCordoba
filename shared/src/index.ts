@@ -228,7 +228,7 @@ export const choferSchema = z.object({
 /** Pallet que sale de la plastificadora: tamaño + color (= el maple) y alto. Entra al stock en el momento. */
 export const paletPlastificadoSchema = z.object({
   varianteId: z.string().uuid('Elegí el maple'),
-  alto: z.number().int().refine((v) => (ALTOS_PALET as readonly number[]).includes(v), 'El alto va de 4 a 7'),
+  alto: z.number().int().refine((v) => (ALTOS_PALET as readonly number[]).includes(v), 'El alto va de 5 a 8'),
 });
 
 export const ordenSchema = z.object({
