@@ -50,7 +50,9 @@ export function Inicio() {
           {conPlanilla && (
             <label className="inicio-otro-dia">
               <span>{f.fecha === hoyStr ? 'Otro día' : verFecha(f.fecha)}</span>
-              <input type="date" value={f.fecha} max={hoyStr} onChange={(e) => setF({ fecha: e.target.value || hoyStr })} aria-label="Ver o completar otro día" />
+              <input type="date" value={f.fecha} max={hoyStr} onChange={(e) => setF({ fecha: e.target.value || hoyStr })}
+                // En la compu, tocar el campo invisible solo enfocaba el día (el calendario abría solo desde el ícono): se abre a mano.
+                onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* sin showPicker: queda el comportamiento nativo */ } }} aria-label="Ver o completar otro día" />
             </label>
           )}
           {f.fecha !== hoyStr && <button type="button" onClick={() => setF({ fecha: hoyStr })}>Volver a hoy</button>}

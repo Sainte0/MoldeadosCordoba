@@ -343,9 +343,10 @@ export const GUIAS: Guia[] = [
   },
   {
     id: 'tablero', area: 'Tablero', titulo: 'Leer el tablero del dueño', pantallas: ['/tablero'],
-    palabras: 'tablero balance resumen mensual resultado del mes saldo acumulado variacion ingresos egresos ganancia margen costo grafico calidad',
+    palabras: 'tablero balance resumen mensual resultado del mes saldo acumulado variacion ingresos egresos ganancia margen costo grafico calidad fechas desde hasta comparar comparativa año pasado mes anterior',
     pasos: [
-      'Elegí el período: este mes, el pasado, los últimos 30 días o el año.',
+      'Elegí el período: este mes, el pasado, los últimos 30 días, el año o "Elegir fechas" (desde y hasta).',
+      '"Comparar con": el período anterior o el mismo del año pasado. Debajo de cada cifra de arriba aparece cuánto subió o bajó.',
       'Arriba: el resultado (ventas menos egresos), el total de ingresos, las compras de materia prima y los egresos.',
       '"Balance mensual": como en la planilla, mes por mes, total ingresos, total egresos, resultado del mes, saldo acumulado y % contra el mes anterior, más los maples producidos y vendidos.',
       '"Egresos por categoría" y "Ventas por calidad" (primera y segunda) del período.',

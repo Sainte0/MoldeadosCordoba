@@ -40,31 +40,73 @@ const fmtCompacto = (c: number) => {
   return `$${Math.round(p)}`;
 };
 
-function periodo(clave: string): [string, string] {
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** Fecha con el día recortado al fin de mes (31 de marzo − 1 mes = 28/29 de febrero). Mes fuera de rango se acomoda solo. */
+const fecha = (y: number, m: number, d: number) => iso(Date.UTC(y, m - 1, Math.min(d, new Date(Date.UTC(y, m, 0)).getUTCDate())));
+const partes = (s: string) => s.split('-').map(Number) as [number, number, number];
+const masDias = (s: string, n: number) => iso(Date.parse(s + 'T12:00:00Z') + n * 86_400_000);
+
+function periodo(clave: string, f: { desde: string; hasta: string }): [string, string] {
   const h = hoy();
-  const [y, m] = h.split('-').map(Number) as [number, number];
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  if (clave === 'mes') return [`${h.slice(0, 8)}01`, h];
-  if (clave === 'mes-pasado') return [iso(new Date(Date.UTC(y, m - 2, 1))), iso(new Date(Date.UTC(y, m - 1, 0)))];
-  if (clave === '30') { const d = new Date(h + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 29); return [iso(d), h]; }
-  return [`${y}-01-01`, h];
+  const [y, m] = partes(h);
+  if (clave === 'fechas' && f.desde && f.hasta) return f.desde <= f.hasta ? [f.desde, f.hasta] : [f.hasta, f.desde];
+  if (clave === 'mes-pasado') return [fecha(y, m - 1, 1), fecha(y, m, 0)];
+  if (clave === '30') return [masDias(h, -29), h];
+  if (clave === 'anio') return [`${y}-01-01`, h];
+  return [`${h.slice(0, 8)}01`, h];
 }
-const PERIODOS = [['mes', 'Este mes'], ['mes-pasado', 'Mes pasado'], ['30', 'Últimos 30 días'], ['anio', 'Este año']] as const;
+const PERIODOS = [['mes', 'Este mes'], ['mes-pasado', 'Mes pasado'], ['30', 'Últimos 30 días'], ['anio', 'Este año'], ['fechas', 'Elegir fechas']] as const;
+
+/** Contra qué se compara: el período anterior (mes contra mes, año contra año, o los N días de antes) o el mismo del año pasado. */
+export function periodoComparado(clave: string, comparar: string, desde: string, hasta: string): [string, string] | null {
+  const [y1, m1, d1] = partes(desde), [y2, m2, d2] = partes(hasta);
+  if (comparar === 'anio' || (comparar === 'anterior' && clave === 'anio')) return [fecha(y1 - 1, m1, d1), fecha(y2 - 1, m2, d2)];
+  if (comparar !== 'anterior') return null;
+  if (clave === 'mes') return [fecha(y1, m1 - 1, 1), fecha(y2, m2 - 1, d2)];
+  if (clave === 'mes-pasado') return [fecha(y1, m1 - 1, 1), fecha(y1, m1, 0)];
+  const dias = Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000) + 1;
+  return [masDias(desde, -dias), masDias(desde, -1)];
+}
+
+/** "+12 % que antes" debajo de una cifra, si hay contra qué comparar. */
+function Cambio({ ahora, antes }: { ahora: number; antes?: number }) {
+  if (antes === undefined) return null;
+  if (!antes) return <small className="tenue">{ahora ? 'antes: $ 0' : 'igual que antes'}</small>;
+  const p = Math.round(((ahora - antes) / Math.abs(antes)) * 100);
+  return <small className="tenue">{p === 0 ? 'igual' : `${p > 0 ? '+' : '−'}${Math.abs(p)} %`} que antes ({formatPesos(antes)})</small>;
+}
 
 /** El tablero del dueño: cuánto entró, cuánto salió, qué se hizo, quién debe. */
 export function Tablero() {
-  const [f, setF] = useFiltros({ periodo: 'mes', anio: '' });
+  const [f, setF] = useFiltros({ periodo: 'mes', anio: '', desde: '', hasta: '', comparar: '' });
   const [resumen, setResumen] = useState(false);
   const clave = f.periodo;
-  const [desde, hasta] = periodo(clave);
+  const [desde, hasta] = periodo(clave, f);
+  const comp = periodoComparado(clave, f.comparar, desde, hasta);
   const { data: t, isLoading } = useQuery({ queryKey: ['tablero', desde, hasta], queryFn: () => api<Datos>(`/tablero?desde=${desde}&hasta=${hasta}`) });
+  const { data: a } = useQuery({ queryKey: ['tablero', comp?.[0], comp?.[1]], enabled: !!comp, queryFn: () => api<Datos>(`/tablero?desde=${comp![0]}&hasta=${comp![1]}`) });
+  const antes = comp ? a : undefined;
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
   return (
     <div className="ancho" style={{ display: 'grid', gap: 16 }}>
-      <Cabecera titulo="Tablero" dato bajada={`Del ${verFecha(desde)} al ${verFecha(hasta)}`}>
+      <Cabecera titulo="Tablero" dato bajada={`Del ${verFecha(desde)} al ${verFecha(hasta)}${comp ? ` · comparado con del ${verFecha(comp[0])} al ${verFecha(comp[1])}` : ''}`}>
         <div className="pestanas" role="group" aria-label="Período">
-          {PERIODOS.map(([k, l]) => <button key={k} aria-pressed={clave === k} onClick={() => setF({ periodo: k })}>{l}</button>)}
+          {/* "Elegir fechas" arranca con el período que se estaba mirando. */}
+          {PERIODOS.map(([k, l]) => <button key={k} aria-pressed={clave === k} onClick={() => setF(k === 'fechas' ? { periodo: k, desde, hasta } : { periodo: k })}>{l}</button>)}
+        </div>
+        <div className="tablero-filtros">
+          {clave === 'fechas' && <>
+            <label>Desde <input type="date" value={desde} max={hoy()} onChange={(e) => e.target.value && setF({ desde: e.target.value })} /></label>
+            <label>Hasta <input type="date" value={hasta} max={hoy()} onChange={(e) => e.target.value && setF({ hasta: e.target.value })} /></label>
+          </>}
+          <label>Comparar con
+            <select value={f.comparar} onChange={(e) => setF({ comparar: e.target.value })}>
+              <option value="">Nada</option>
+              <option value="anterior">El período anterior</option>
+              <option value="anio">El mismo período del año pasado</option>
+            </select>
+          </label>
         </div>
         <div className="acciones-titulo">
           <BotonExportar que="todo" desde={desde} hasta={hasta} texto="Descargar (.zip)" />
@@ -75,10 +117,10 @@ export function Tablero() {
       {isLoading || !t ? <Cargando /> : (
         <>
           <div className="cifras">
-            <div><span className={`cifra ${t.resultado < 0 ? 'saldo-mas' : 'saldo-ok'}`}>{t.resultado < 0 ? '− ' : ''}{formatPesos(Math.abs(t.resultado))}</span><small>{t.resultado < 0 ? 'resultado: salió más de lo que se vendió' : 'resultado: ventas menos egresos'}</small></div>
-            <div><span className="cifra">{formatPesos(t.ventas.total)}</span><small>total ingresos (ventas) · {plural(t.ventas.maples, 'maple', 'maples')} en {plural(t.ventas.cantidad, 'despacho', 'despachos')}</small></div>
-            <div><span className="cifra">{formatPesos(t.compras.total)}</span><small>en compras de materia prima</small></div>
-            <div><span className="cifra">{formatPesos(t.gastos.total)}</span><small>en egresos</small></div>
+            <div><span className={`cifra ${t.resultado < 0 ? 'saldo-mas' : 'saldo-ok'}`}>{t.resultado < 0 ? '− ' : ''}{formatPesos(Math.abs(t.resultado))}</span><small>{t.resultado < 0 ? 'resultado: salió más de lo que se vendió' : 'resultado: ventas menos egresos'}</small><Cambio ahora={t.resultado} antes={antes?.resultado} /></div>
+            <div><span className="cifra">{formatPesos(t.ventas.total)}</span><small>total ingresos (ventas) · {plural(t.ventas.maples, 'maple', 'maples')} en {plural(t.ventas.cantidad, 'despacho', 'despachos')}</small><Cambio ahora={t.ventas.total} antes={antes?.ventas.total} /></div>
+            <div><span className="cifra">{formatPesos(t.compras.total)}</span><small>en compras de materia prima</small><Cambio ahora={t.compras.total} antes={antes?.compras.total} /></div>
+            <div><span className="cifra">{formatPesos(t.gastos.total)}</span><small>en egresos</small><Cambio ahora={t.gastos.total} antes={antes?.gastos.total} /></div>
           </div>
 
           <div className="cifras">

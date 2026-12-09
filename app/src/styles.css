@@ -1044,3 +1044,7 @@ a.fila:not(:has(.lucide-chevron-right)):not(.mostrar-mas), button.fila:not(:disa
 .con-que-es { display: flex; align-items: center; gap: 2px; }
 .que-es { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: var(--accion); cursor: pointer; border-radius: 50%; }
 .que-es:active { background: rgba(0, 79, 188, 0.1); }
+/* Tablero: fechas a elección y "comparar con", debajo de los períodos. */
+.tablero-filtros { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.tablero-filtros label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--tinta-2); font-weight: 600; }
+.tablero-filtros input, .tablero-filtros select { font-size: 16px; min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: rgba(118, 118, 128, 0.12); color: var(--tinta); font-family: inherit; }
