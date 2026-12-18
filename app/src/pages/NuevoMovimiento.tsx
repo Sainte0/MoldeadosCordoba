@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { aCentavos, formatPesos, LABEL_MEDIO, MEDIOS, type Medio } from '@moldeados/shared/base';
 import { api, hoy, verFecha } from '../api';

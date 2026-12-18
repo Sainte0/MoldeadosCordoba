@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, Plus, RotateCcw, Trash2, Truck } from 'lucide-react';
 import { LABEL_VEHICULO, PALET_DEFAULT, VEHICULOS, type Vehiculo } from '@moldeados/shared/base';

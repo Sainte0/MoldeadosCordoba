@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, X } from 'lucide-react';
 import { aCentavos, formatPesos, LABEL_MEDIO_GASTO, MEDIOS_GASTO, type MedioGasto } from '@moldeados/shared/base';

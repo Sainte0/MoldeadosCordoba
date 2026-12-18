@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { X } from 'lucide-react';
 import { RECORRIDOS, type PasoRecorrido } from './recorridos';
 

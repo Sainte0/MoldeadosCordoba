@@ -355,7 +355,7 @@ const cuerpo = z.object({
   modo: z.enum(['probar', 'importar']),
   actualizar: z.boolean().default(false),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  filas: z.array(z.record(z.unknown())).min(1, 'La planilla no tiene filas').max(5000, 'Son demasiadas filas: partí la planilla en partes de hasta 5.000'),
+  filas: z.array(z.record(z.string(), z.unknown())).min(1, 'La planilla no tiene filas').max(5000, 'Son demasiadas filas: partí la planilla en partes de hasta 5.000'),
 });
 
 /** Cuando se "prueba", la transacción se deshace al final con este error. */

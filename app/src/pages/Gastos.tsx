@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CheckCircle2, Paperclip, Plus } from 'lucide-react';
 import { formatPesos, LABEL_MEDIO_GASTO, MEDIOS_GASTO, plural, type MedioGasto } from '@moldeados/shared/base';

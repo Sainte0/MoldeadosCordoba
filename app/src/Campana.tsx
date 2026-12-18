@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellRing, CalendarClock, ClipboardList, X } from 'lucide-react';
 import { api, verMomento } from './api';

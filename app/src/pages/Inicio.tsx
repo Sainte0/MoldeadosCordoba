@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 import { useFiltros } from '../filtros';
 import { PlanillaDia } from './Planilla';
 import { CalendarClock, ChartColumn, ChevronRight, Package, QrCode } from 'lucide-react';

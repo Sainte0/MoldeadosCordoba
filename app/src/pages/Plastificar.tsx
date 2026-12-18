@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Printer } from 'lucide-react';
 import { ALTOS_PALET, PALET_DEFAULT } from '@moldeados/shared/base';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, Layers } from 'lucide-react';
 import { formatCantidad, formatMinutos, LABEL_TURNO, paquetesTeoricos, type Turno, type Unidad } from '@moldeados/shared/base';

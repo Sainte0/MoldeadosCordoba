@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { cargar, Recuperar } from './Recuperar';
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { BellRing, CircleHelp, Home, LogOut, Menu, QrCode, Search, X } from 'lucide-react';
 import { AJUSTES, AREAS, enArea, registrarRuta, tareasDe, type Area } from './navegacion';
 import { Reloj } from './Reloj';

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Scale } from 'lucide-react';
 import { formatPesos } from '@moldeados/shared/base';
