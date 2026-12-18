@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react';
 import { formatPesos, LABEL_MEDIO, type Medio } from '@moldeados/shared/base';

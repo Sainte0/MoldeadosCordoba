@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Escaner, idDePalet } from '../Escaner';
 import { Cabecera, Campo, Entrada } from '../ui';
 

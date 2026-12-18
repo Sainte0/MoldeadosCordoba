@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { aCentavos, aMili, calcularCompra, formatCantidad, formatIva, formatPesos } from '@moldeados/shared/base';
 import { api, hoy, verFecha } from '../api';

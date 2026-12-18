@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArrowLeft, Check, CircleHelp, Info, Pencil, PlayCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api, useSesion } from './api';
 import { nombreDeRuta, rutaAnterior } from './navegacion';
 import { hayRecorrido, iniciarRecorrido } from './Recorrido';

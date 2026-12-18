@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Plus, Printer, ScanLine, Trash2, Truck } from 'lucide-react';
 import { aCentavos, ALTOS_PALET, CONDICIONES, formatPesos, IVA_CUENTA1, LABEL_CONDICION, LABEL_VEHICULO, verCondicion, type Condicion, type Vehiculo } from '@moldeados/shared/base';

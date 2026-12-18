@@ -8,7 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // React y el router cambian casi nunca: en su propio archivo, el navegador los guarda entre deploys.
-        manualChunks: { react: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query'] },
+        manualChunks: { react: ['react', 'react-dom', 'react-router', '@tanstack/react-query'] },
       },
     },
   },

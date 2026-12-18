@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus } from 'lucide-react';
 import { aCentavos, CONDICIONES, formatPesos, LABEL_CONDICION, LABEL_VEHICULO, VEHICULOS, verCondicion, type Condicion, type Vehiculo } from '@moldeados/shared/base';

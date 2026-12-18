@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { api, verMomento } from '../api';
 import { useDemorado, useFiltros } from '../filtros';
 import { Buscador, Cabecera, Campo, Cargando, Entrada, MasFiltros } from '../ui';

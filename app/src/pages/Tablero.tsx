@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Copy, MessageCircle } from 'lucide-react';
 import { formatCantidad, formatMinutos, formatPesos, plural, type Unidad } from '@moldeados/shared/base';

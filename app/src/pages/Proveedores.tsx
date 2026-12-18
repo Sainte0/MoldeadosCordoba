@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { formatPesos, LABEL_TIPO_MP, TIPOS_MP, type TipoMp } from '@moldeados/shared/base';

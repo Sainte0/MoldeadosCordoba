@@ -39,9 +39,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.setErrorHandler((err: FastifyError | Error, req, reply) => {
     if (err instanceof ZodError) {
       // Solo mensajes propios en castellano; lo que genera Zod solo ("Expected string") nunca llega al usuario.
-      const propio = err.issues.find((i) => /^[A-ZÁÉÍÓÚÑ¿¡]/.test(i.message) && !/^(Expected|Invalid|Required|String|Number|Array)\b/.test(i.message));
+      const propio = err.issues.find((i) => /^[A-ZÁÉÍÓÚÑ¿¡]/.test(i.message) && !/^(Expected|Invalid|Required|String|Number|Array|Too|Unrecognized)\b/.test(i.message));
       // Texto más largo de lo permitido: decir cuál (si no, "Revisá los datos" no dice qué tocar).
-      const largo = err.issues.find((i) => i.code === 'too_big' && i.type === 'string');
+      const largo = err.issues.find((i) => i.code === 'too_big' && i.origin === 'string');
       const campo = largo && CAMPOS[String(largo.path.at(-1))];
       const porLargo = largo && `${campo ?? 'Un texto'} tiene más de ${String((largo as { maximum: number | bigint }).maximum)} letras: acortalo`;
       return reply.code(400).send({ error: { code: 'VALIDATION', message: propio?.message ?? porLargo ?? 'Revisá los datos ingresados' } });

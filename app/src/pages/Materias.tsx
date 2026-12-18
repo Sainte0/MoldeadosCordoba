@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Scale } from 'lucide-react';
 import { aMili, estadoStock, formatCantidad, LABEL_TIPO_MP, ORDEN_NIVEL, TIPOS_MP, type TipoMp, type Unidad } from '@moldeados/shared/base';
