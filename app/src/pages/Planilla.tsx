@@ -29,7 +29,7 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
   const [todos, setTodos] = useState(false); // los pallets del día: 3 y "Ver los N" los despliega acá mismo
   const { puede } = useSesion();
   const { data: dia } = useQuery({ queryKey: ['planilla', fecha], queryFn: () => api<Dia>(`/planilla?fecha=${fecha}`), refetchInterval: 30_000 });
-  const verOrdenes = puede('ventas') || puede('produccion', 2);
+  const verOrdenes = puede('ventas') || puede('carga');
   const { data: ordenes } = useQuery({ queryKey: ['ordenes', 'abierta'], queryFn: () => api<OrdenAbierta[]>('/ordenes?estado=abierta'), enabled: verOrdenes, refetchInterval: 15_000 });
   if (!dia) return null;
   const vendido = dia.ventas.reduce((a, v) => a + v.total, 0);

@@ -242,7 +242,7 @@ export async function ordenesRoutes(app: FastifyInstance): Promise<void> {
 
   // Órdenes
   app.get<{ Querystring: { estado?: string } }>('/ordenes', async (req) => {
-    await requerirAlguno(db, req, [['ventas', 1], ['produccion', 2]]);
+    await requerirAlguno(db, req, [['ventas', 1], ['carga', 1]]);
     const estado = ['abierta', 'cerrada', 'cancelada'].includes(req.query.estado ?? '') ? req.query.estado : 'abierta';
     const filas = await db('ordenes as o').join('clientes as c', 'c.id', 'o.cliente_id').leftJoin('choferes as ch', 'ch.id', 'o.chofer_id').where('o.estado', estado)
       .select('o.id', 'o.numero', 'o.fecha', 'o.estado', 'o.condicion_pago as condicionPago', 'c.nombre as cliente',
@@ -254,7 +254,7 @@ export async function ordenesRoutes(app: FastifyInstance): Promise<void> {
     return { data: filas };
   });
   app.get<{ Params: { id: string } }>('/ordenes/:id', async (req) => {
-    await requerirAlguno(db, req, [['ventas', 1], ['produccion', 2]]);
+    await requerirAlguno(db, req, [['ventas', 1], ['carga', 1]]);
     return { data: await verOrden(db, await idPorNumero(db, 'ordenes', req.params.id) || '00000000-0000-0000-0000-000000000000') };
   });
   app.post('/ordenes', async (req, reply) => {
@@ -262,7 +262,7 @@ export async function ordenesRoutes(app: FastifyInstance): Promise<void> {
     return reply.code(201).send({ data: await crearOrden(db, s.usuarioId, ordenSchema.parse(req.body)) });
   });
   app.post<{ Params: { id: string }; Body: { codigo?: string } }>('/ordenes/:id/escanear', async (req) => {
-    const s = await requerirAlguno(db, req, [['produccion', 2], ['ventas', 2]]);
+    const s = await requerirAlguno(db, req, [['carga', 2], ['ventas', 2]]);
     return { data: await escanear(db, s.usuarioId, uuidOk(req.params.id) ?? '00000000-0000-0000-0000-000000000000', String(req.body?.codigo ?? '').slice(0, 300)) };
   });
   // Cerrar con lo cargado y cancelar: solo el gerente (o el dueño), desde la compu. El mulero no.

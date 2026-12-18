@@ -17,7 +17,8 @@ const POR_CAMADA = PALET_DEFAULT.ancho * PALET_DEFAULT.largo;
 export interface StockPallet { varianteId: string; codigo: string; nombre: string; colorHex: string | null; maplesPorPaquete: number; alto: number; pallets: number; paquetes: number; enCarga: number }
 export const useStockPallets = (enabled = true) => useQuery({ queryKey: ['stock-palets'], queryFn: () => api<StockPallet[]>('/stock-palets'), enabled });
 
-export function Plastificar() {
+/** soloPallet: pantalla del operario, sin salida a otras pantallas. */
+export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
   const qc = useQueryClient();
   const { data: variantes, isLoading } = useVariantes();
   // La última elección queda puesta (también si se recarga la tablet): el pallet siguiente suele ser igual.
@@ -102,7 +103,7 @@ export function Plastificar() {
           </div>
           <div className="acciones">
             <button type="button" className="boton secundario" onClick={() => window.print()}><Printer size={18} aria-hidden /> Reimprimir etiqueta</button>
-            <Link to={`/palets/${ultimo.numero}`} className="boton fantasma">Ver pallet</Link>
+            {!soloPallet && <Link to={`/palets/${ultimo.numero}`} className="boton fantasma">Ver pallet</Link>}
           </div>
         </section>
       )}

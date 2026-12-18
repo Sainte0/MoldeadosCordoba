@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { repartirCuentas } from '@moldeados/shared';
+import { buildApp } from '../src/app.js';
 import { db } from '../src/db.js';
+import { firmar, invalidarPermisos } from '../src/lib/auth.js';
 import { cancelarOrden, cargarPalletPlastificado, cerrarCorta, crearOrden, escanear, numeroDeEscaneo, stockPorAlto } from '../src/features/ordenes.js';
 import { anularVenta } from '../src/features/ventas.service.js';
 
@@ -8,14 +10,15 @@ describe('pedido 01: pallet de plastificadora y orden de venta con QR (moldeados
   let u: string, roj: string, nat: string, cliente: string;
 
   beforeEach(async () => {
-    await db.raw('truncate orden_palets, orden_items, ordenes, pedido_items, pedidos, chofer_clientes, choferes, movimientos_dinero, venta_items, ventas, precios_cliente, clientes, palet_lotes, palets, variantes, maquinas, auditoria, usuarios cascade');
+    await db.raw('truncate orden_palets, orden_items, ordenes, pedido_items, pedidos, chofer_clientes, choferes, movimientos_dinero, venta_items, ventas, precios_cliente, clientes, palet_lotes, palets, variantes, maquinas, auditoria, rol_permisos, usuarios cascade');
     [{ id: u }] = await db('usuarios').insert({ nombre: 'Gerente', usuario: 'gerente', password_hash: 'x', rol: 'gerente' }).returning('id');
     const [{ id: maq }] = await db('maquinas').insert({ codigo: 'MP-1', nombre: 'Chica' }).returning('id');
     [{ id: roj }] = await db('variantes').insert({ codigo: 'MCH-ROJ', nombre: 'Chico rojo', tamano: 'chico', color: 'Rojo', maquina_id: maq, precio_maple_centavos: 10000 }).returning('id');
     [{ id: nat }] = await db('variantes').insert({ codigo: 'MCH-NAT', nombre: 'Chico natural', tamano: 'chico', maquina_id: maq, precio_maple_centavos: 9000 }).returning('id');
     [{ id: cliente }] = await db('clientes').insert({ nombre: 'Granja Las Flores', condicion_pago: 'mixta', porcentaje_cuenta1: 10 }).returning('id');
   });
-  afterAll(() => db.destroy());
+  let app: Awaited<ReturnType<typeof buildApp>> | undefined;
+  afterAll(async () => { await app?.close(); await db.destroy(); });
 
   const pallet = async (varianteId: string, alto: number) => (await cargarPalletPlastificado(db, u, { varianteId, alto })).numero;
   const orden = (items: { varianteId: string; alto: number; cantidad: number }[], condicionPago: 'cuenta1' | 'cuenta2' | 'mixta' = 'mixta') =>
@@ -28,6 +31,24 @@ describe('pedido 01: pallet de plastificadora y orden de venta con QR (moldeados
     expect(await db('palet_lotes').count('* as c').first()).toMatchObject({ c: 0 });
     const s = await stockPorAlto(db);
     expect(s.map((x) => [x.codigo, x.alto, x.pallets])).toEqual([['MCH-ROJ', 7, 2], ['MCH-ROJ', 6, 1]]);
+  });
+
+  it('el operario termina pallets pero no carga camiones (pedido del cliente)', async () => {
+    app ??= await buildApp();
+    const [{ id: op }] = await db('usuarios').insert({ nombre: 'Operario', usuario: 'operario', password_hash: 'x', rol: 'operario' }).returning('id');
+    const pedir = (method: 'GET' | 'POST', url: string, payload?: object) =>
+      app!.inject({ method, url: `/api${url}`, headers: { authorization: `Bearer ${firmar({ usuarioId: op, rol: 'operario' })}` }, payload }).then((r) => r.statusCode);
+    expect(await pedir('POST', '/palets/plastificado', { varianteId: roj, alto: 6 })).toBe(201);
+    const { id } = await orden([{ varianteId: roj, alto: 6, cantidad: 1 }]);
+    const qr = String((await db('palets').first('numero')).numero);
+    expect(await pedir('GET', '/ordenes')).toBe(403);
+    expect(await pedir('GET', '/ordenes/1')).toBe(403);
+    expect(await pedir('POST', `/ordenes/${id}/escanear`, { codigo: qr })).toBe(403);
+    // Si el dueño se lo habilita en Equipo y permisos, ya puede cargar el camión.
+    await db('rol_permisos').insert({ rol: 'operario', modulo: 'carga', nivel: 2 });
+    invalidarPermisos();
+    expect(await pedir('GET', '/ordenes')).toBe(200);
+    expect(await pedir('POST', `/ordenes/${id}/escanear`, { codigo: qr })).toBe(200);
   });
 
   it('lee el número del QR (URL o número solo, aunque la pistola cambie la barra)', () => {

@@ -100,7 +100,7 @@ const QUE_HACE: Record<Rol, string> = {
   gerente: 'Todo menos el equipo: emite órdenes de venta y anula pallets',
   administracion: 'Ventas, compras, cobros, pagos y egresos',
   encargado: 'Planta: pallets, carga, materia prima y entrada de cartón',
-  operario: 'Plastificadora, carga de camiones y entrada de cartón',
+  operario: 'Solo la plastificadora: termina pallets y los carga al stock',
 };
 // "Juan Pérez" → "juan.perez" (sin acentos ni espacios), mientras no lo escriban a mano.
 const sugerirUsuario = (n: string) => n.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');

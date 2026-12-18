@@ -1048,3 +1048,17 @@ a.fila:not(:has(.lucide-chevron-right)):not(.mostrar-mas), button.fila:not(:disa
 .tablero-filtros { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .tablero-filtros label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--tinta-2); font-weight: 600; }
 .tablero-filtros input, .tablero-filtros select { font-size: 16px; min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: rgba(118, 118, 128, 0.12); color: var(--tinta); font-family: inherit; }
+
+/* Operario: solo la plastificadora, sin menú (pedido del cliente 2026-12-18). Barra de material arriba, nada más. */
+.solo-pallet .contenido { margin-left: 0; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+.solo-pallet .plastificar { margin-inline: auto; }
+.barra-solo {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 30;
+  padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  background: rgba(255, 255, 255, 0.86); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid var(--linea);
+}
+.barra-solo .marca { padding: 0; }
+.barra-solo-der { display: flex; align-items: center; gap: 8px; color: var(--tinta-2); font-weight: 600; }
+@media (max-width: 760px) { .barra-solo .marca small { display: none; } }
+@media print { .barra-solo { display: none; } }

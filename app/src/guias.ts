@@ -380,10 +380,11 @@ export const GUIAS: Guia[] = [
   },
   {
     id: 'equipo', area: 'Ajustes', titulo: 'Agregar personas y elegir qué puede hacer cada una', pantallas: ['/equipo'],
-    palabras: 'usuario empleado permiso rol operario encargado personal planta contraseña',
+    palabras: 'usuario empleado permiso rol operario encargado personal planta contraseña carga camion mulero',
     pasos: [
       'En Ajustes › Equipo y permisos tocá "Agregar persona" para darle usuario a alguien.',
       'Elegí el rol: dueño, administración, encargado u operario.',
+      'El operario entra directo a "Pallet terminado", sin menú: es para la tablet de la plastificadora. Cargar camiones lo hace quien tenga "Carga de camiones".',
       'En "Qué puede hacer cada rol" marcá, sección por sección, si ese rol no ve nada, solo mira, carga o puede todo.',
       'En "Personal de planta" cargás a quienes trabajan en las máquinas aunque no usen el sistema.',
       'En "Datos de la empresa" están los datos que salen en tickets, remitos y etiquetas.',

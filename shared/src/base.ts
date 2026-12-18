@@ -61,6 +61,7 @@ export const LABEL_ROL: Record<Rol, string> = {
 
 export const MODULOS = [
   { id: 'produccion', label: 'Producción y palets', detalle: 'Partes de producción por turno, stock de maples, armado de palets y etiquetas.' },
+  { id: 'carga', label: 'Carga de camiones', detalle: 'Ver las órdenes de venta y escanear sus pallets al cargar el camión.' },
   { id: 'productos', label: 'Maples, recetas y máquinas', detalle: 'Códigos de maple, cuánto consume cada uno por hora y las máquinas.' },
   { id: 'tablero', label: 'Tablero del dueño', detalle: 'Ventas, compras, gastos, producción y resultado del período.' },
   { id: 'gastos', label: 'Gastos y caja chica', detalle: 'Cargar gastos con su comprobante y manejar la caja chica.' },
@@ -84,12 +85,13 @@ export type MatrizPermisos = Record<Rol, Record<Modulo, Nivel>>;
 
 /** Default de fábrica. La tabla rol_permisos guarda solo lo que el dueño cambió. El dueño ve todo siempre. */
 export const PERMISOS_DEFAULT: MatrizPermisos = {
-  dueno: { tablero: 1, gastos: 3, ventas: 3, cuentas: 3, produccion: 3, productos: 3, compras: 3, proveedores: 3, materias: 3, usuarios: 3, auditoria: 1 },
+  dueno: { tablero: 1, gastos: 3, ventas: 3, cuentas: 3, produccion: 3, carga: 3, productos: 3, compras: 3, proveedores: 3, materias: 3, usuarios: 3, auditoria: 1 },
   // Gerente: emite las órdenes de venta, las cierra cortas o las cancela, y anula pallets.
-  gerente: { tablero: 1, gastos: 3, ventas: 3, cuentas: 3, produccion: 3, productos: 3, compras: 3, proveedores: 3, materias: 3, usuarios: 0, auditoria: 1 },
-  administracion: { tablero: 1, gastos: 3, ventas: 3, cuentas: 3, produccion: 1, productos: 1, compras: 3, proveedores: 3, materias: 1, usuarios: 0, auditoria: 1 },
-  encargado: { tablero: 0, gastos: 2, ventas: 2, cuentas: 0, produccion: 2, productos: 3, compras: 2, proveedores: 2, materias: 3, usuarios: 0, auditoria: 0 },
-  operario: { tablero: 0, gastos: 0, ventas: 0, cuentas: 0, produccion: 2, productos: 1, compras: 2, proveedores: 1, materias: 1, usuarios: 0, auditoria: 0 },
+  gerente: { tablero: 1, gastos: 3, ventas: 3, cuentas: 3, produccion: 3, carga: 3, productos: 3, compras: 3, proveedores: 3, materias: 3, usuarios: 0, auditoria: 1 },
+  administracion: { tablero: 1, gastos: 3, ventas: 3, cuentas: 3, produccion: 1, carga: 1, productos: 1, compras: 3, proveedores: 3, materias: 1, usuarios: 0, auditoria: 1 },
+  encargado: { tablero: 0, gastos: 2, ventas: 2, cuentas: 0, produccion: 2, carga: 2, productos: 3, compras: 2, proveedores: 2, materias: 3, usuarios: 0, auditoria: 0 },
+  // Operario: solo la plastificadora (pedido del cliente 2026-12-18); la carga de camiones se le habilita desde Equipo y permisos.
+  operario: { tablero: 0, gastos: 0, ventas: 0, cuentas: 0, produccion: 2, carga: 0, productos: 1, compras: 2, proveedores: 1, materias: 1, usuarios: 0, auditoria: 0 },
 };
 
 export function armarMatriz(overrides: { rol: string; modulo: string; nivel: number }[]): MatrizPermisos {

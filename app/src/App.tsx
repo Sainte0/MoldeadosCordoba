@@ -124,6 +124,39 @@ export function App() {
   if (!sesion) return <Login />;
   const areaActual = [...AREAS, AJUSTES].find((a) => enArea(a, pathname)) ?? null;
   const p = (m: Modulo, n: 1 | 2 | 3 = 1) => puede(m, n);
+  const dialogoSalir = (
+    confirmarSalir && (
+      <Dialogo titulo="Tenés cargas sin subir" onCerrar={() => setConfirmarSalir(false)}>
+        <p>{pendientes === 1 ? 'Hay 1 carga' : `Hay ${pendientes} cargas`} guardadas en este teléfono que todavía no se subieron. Si salís, quedan guardadas y se suben la próxima vez que entres vos.</p>
+        <div className="acciones">
+          <button className="boton secundario" onClick={() => setConfirmarSalir(false)}>Quedarme</button>
+          <button className="boton primario" onClick={() => { setConfirmarSalir(false); cerrarSesion(); }}>Salir igual</button>
+        </div>
+      </Dialogo>
+    )
+  );
+  const salirOConfirmar = () => (pendientes ? setConfirmarSalir(true) : cerrarSesion());
+
+  // Pedido del cliente (2026-12-18): el operario solo termina pallets. Sin menú ni otras pantallas: la plastificadora
+  // a pantalla completa, con su nombre y Salir arriba. Lo que cargue sin señal se sigue subiendo (ColaPendiente).
+  if (sesion.usuario.rol === 'operario') return (
+    <div className="marco solo-pallet">
+      <header className="barra-solo">
+        <Marca />
+        <div className="barra-solo-der">
+          <Reloj />
+          <span className="solo-escritorio">{sesion.usuario.nombre}</span>
+          <button type="button" className="boton fantasma" onClick={salirOConfirmar}><LogOut size={18} aria-hidden /> Salir</button>
+        </div>
+      </header>
+      {dialogoSalir}
+      <Recorrido />
+      <main className="contenido">
+        <ColaPendiente />
+        <Recuperar clave="plastificar"><Suspense fallback={<p className="tenue" role="status">Cargando…</p>}><Plastificar soloPallet /></Suspense></Recuperar>
+      </main>
+    </div>
+  );
 
   return (
     // Cada sección con su color (como las apps de Apple): botones, pestañas, menú e ícono del título.
@@ -162,19 +195,11 @@ export function App() {
           <Reloj conFecha />
           <div>{sesion.usuario.nombre}</div>
           <div>{LABEL_ROL[sesion.usuario.rol]}</div>
-          <button onClick={() => (pendientes ? setConfirmarSalir(true) : cerrarSesion())}><LogOut size={16} aria-hidden /> Salir</button>
+          <button onClick={salirOConfirmar}><LogOut size={16} aria-hidden /> Salir</button>
         </div>
       </nav>
       {buscando && <Recuperar clave="buscar"><Suspense fallback={null}><BuscadorGlobal abierto onCerrar={() => setBuscando(false)} /></Suspense></Recuperar>}
-      {confirmarSalir && (
-        <Dialogo titulo="Tenés cargas sin subir" onCerrar={() => setConfirmarSalir(false)}>
-          <p>{pendientes === 1 ? 'Hay 1 carga' : `Hay ${pendientes} cargas`} guardadas en este teléfono que todavía no se subieron. Si salís, quedan guardadas y se suben la próxima vez que entres vos.</p>
-          <div className="acciones">
-            <button className="boton secundario" onClick={() => setConfirmarSalir(false)}>Quedarme</button>
-            <button className="boton primario" onClick={() => { setConfirmarSalir(false); cerrarSesion(); }}>Salir igual</button>
-          </div>
-        </Dialogo>
-      )}
+      {dialogoSalir}
       <Recorrido />
       {asoma && (
         <button className="toast" role="status" onClick={() => { setAsoma(null); if (asoma.ruta) ir(asoma.ruta); }}>
@@ -222,10 +247,10 @@ export function App() {
           {p('produccion') && <Route path="/palets" element={<Palets />} />}
           {p('produccion', 2) && <Route path="/palets/nuevo" element={<NuevoPalet />} />}
           {p('produccion', 2) && <Route path="/plastificar" element={<Plastificar />} />}
-          {(p('ventas') || p('produccion', 2)) && <Route path="/ordenes" element={<Ordenes />} />}
+          {(p('ventas') || p('carga')) && <Route path="/ordenes" element={<Ordenes />} />}
           {p('ventas', 3) && <Route path="/ordenes/nueva" element={<NuevaOrden />} />}
           {!p('ventas', 3) && <Route path="/ordenes/nueva" element={<Navigate to="/ordenes" replace />} />}
-          {(p('ventas') || p('produccion', 2)) && <Route path="/ordenes/:id" element={<OrdenCarga />} />}
+          {(p('ventas') || p('carga')) && <Route path="/ordenes/:id" element={<OrdenCarga />} />}
           {p('ventas') && <Route path="/choferes" element={<Choferes />} />}
           {/* El QR del palet: cualquiera con usuario lo abre; lo que ve depende de sus permisos. */}
           {/* Sin permiso para cargar, "…/nuevo" no tiene que caer en la ficha de detalle (pediría el registro "nuevo"). */}
