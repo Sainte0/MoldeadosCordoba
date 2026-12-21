@@ -5,6 +5,8 @@ import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Ban } from 'lucide-react';
 import { formatPesos, LABEL_MEDIO, type Medio } from '@moldeados/shared/base';
 import { api, nroTicket, useSesion, verFecha } from '../api';
 import { Aviso, Campo, Cargando, Dialogo, Volver } from '../ui';
+// Prueba: en la cuenta del cliente no se muestra Cuenta 1 / Cuenta 2 (condición de pago oculta). En proveedores sí: es la factura de la compra.
+import { EN_PRUEBA } from '../prueba';
 
 interface Mov {
   id: string; numero: number; fecha: string; monto: number; tipo: string; signo: 1 | -1; saldo: number; anuladoAt: string | null;
@@ -62,7 +64,7 @@ export function CuentaDetalle() {
                 <div className="principal">{nombre(m)}{m.tipo !== 'saldo_inicial' && ` ${nroTicket(m.numero)}`}</div>
                 <div className="chico tenue">
                   {verFecha(m.fecha)}
-                  {m.tipo === 'saldo_inicial' ? (m.referencia ? ` · ${m.referencia}` : '') : m.signo === 1 ? ` · ${m.conFactura ? 'Cuenta 1' : 'Cuenta 2'}` : ` · ${LABEL_MEDIO[m.medio!]}${m.banco ? ` ${m.banco}` : ''}${m.chequeNumero ? ` n.º ${m.chequeNumero}` : ''}${m.chequeFechaCobro ? `, cobro ${verFecha(m.chequeFechaCobro)}` : ''}${m.referencia ? ` · ${m.referencia}` : ''}`}
+                  {m.tipo === 'saldo_inicial' ? (m.referencia ? ` · ${m.referencia}` : '') : m.signo === 1 ? (EN_PRUEBA && esCliente ? '' : ` · ${m.conFactura ? 'Cuenta 1' : 'Cuenta 2'}`) : ` · ${LABEL_MEDIO[m.medio!]}${m.banco ? ` ${m.banco}` : ''}${m.chequeNumero ? ` n.º ${m.chequeNumero}` : ''}${m.chequeFechaCobro ? `, cobro ${verFecha(m.chequeFechaCobro)}` : ''}${m.referencia ? ` · ${m.referencia}` : ''}`}
                 </div>
                 {m.anuladoAt && <span className="marca-texto peligro">Anulado</span>}
               </div>
