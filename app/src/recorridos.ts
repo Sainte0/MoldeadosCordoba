@@ -7,9 +7,9 @@ const SIGUIENTE = '.paso-acciones button[type=submit]';
 
 export const RECORRIDOS: Record<string, PasoRecorrido[]> = {
   inicio: [
-    { ruta: '/', en: '.accesos-grandes, .planilla .cifras, .tareas', texto: 'Hoy: arriba, en grande, lo de todos los días según tu puesto; abajo, las órdenes para cargar, lo que hay en la fábrica por tipo y alto, los pallets de hoy y lo vendido.' },
+    { ruta: '/', en: '.accesos-grandes, .planilla .cifras, .tareas', texto: 'Hoy: arriba, en grande, lo de todos los días según tu puesto; abajo, los pedidos por entregar, lo que hay en la fábrica por tipo y alto, los pallets de hoy y lo vendido.' },
     { en: '[data-guia="atencion"]', texto: 'La campana: arriba, lo que no puede esperar (stock agotado, pedidos atrasados, cheques, vencimientos), cada cosa con su botón para resolverla; abajo, los recordatorios y pedidos nuevos.' },
-    { en: '.barra-inferior, .lateral', texto: 'Para moverte: en el iPhone, la barra de abajo (Inicio, tu tarea principal, Escanear un palet, Buscar y "Más" con todas las secciones). En el iPad y la computadora, el menú del costado: Planta, Ventas, Compras, Plata y Tablero, con Buscar arriba y Ajustes y Ayuda abajo.' },
+    { en: '.barra-inferior, .lateral', texto: 'Para moverte: en el iPhone, la barra de abajo (Inicio, tu tarea principal, Escanear un palet, Buscar y "Más" con todas las secciones). En el iPad y la computadora, el menú del costado: Planta, Ventas, Pedidos, Compras, Plata y Tablero, con Buscar arriba y Ajustes y Ayuda abajo.' },
   ],
   buscar: [
     { en: '.abrir-buscador, .barra-inferior button:first-of-type', texto: 'Buscar: en el iPhone está abajo; en el iPad y la computadora, arriba de todo en el menú (también ⌘K). Escribí lo que buscás: secciones, acciones, guías, clientes, remitos, palets. Sin acentos también funciona.' },
@@ -22,7 +22,7 @@ export const RECORRIDOS: Record<string, PasoRecorrido[]> = {
     { en: '.acciones .boton.primario', texto: '"Emitir orden": queda abierta en la pantalla de carga hasta que se escanee el último pallet.' },
   ],
   carga: [
-    { ruta: '/ordenes', en: '.pestanas, .hoja', texto: 'Las órdenes para cargar. Tocá una para abrir su pantalla de carga: un contador grande por renglón y el campo listo para la pistola QR.' },
+    { ruta: '/pedidos', en: '.pestanas, .hoja', texto: 'Los pedidos por entregar. Cuando llega el camión, tocá el pedido y después "Cargar camión": un contador grande ("8 de 20") y el campo listo para la pistola QR.' },
   ],
   palet: [
     { ruta: '/plastificar', en: '.tecla-grupo', texto: 'Tocá tamaño, color y alto. Botones grandes, nada para escribir.' },
@@ -30,7 +30,7 @@ export const RECORRIDOS: Record<string, PasoRecorrido[]> = {
   ],
   pedidos: [
     { ruta: '/pedidos/nuevo', en: '.paso-cuerpo', texto: 'Elegí el cliente que encarga. Si es nuevo, con el nombre alcanza.' },
-    { en: SIGUIENTE, texto: 'Después: qué maples y cuántos (te avisa si hay stock o falta producir), para cuándo y en qué lo buscan. Queda en Pedidos hasta que se entregue todo.' },
+    { en: SIGUIENTE, texto: 'Después: el maple, el alto del pallet y cuántos pallets (te dice cuántos hay en stock). Queda en Pedidos hasta que se cargue su camión.' },
   ],
   produccion: [
     { ruta: '/produccion/nuevo', en: '.paso-cuerpo .opciones, .paso-cuerpo', texto: 'Elegí el turno: mañana o tarde.' },

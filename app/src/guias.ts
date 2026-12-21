@@ -1,10 +1,11 @@
+import { EN_PRUEBA } from './prueba';
 // Guías de uso del sistema: cómo hacer cada cosa en cada pantalla. Las busca el centro de ayuda y se abren solas
 // según la pantalla en la que está la persona (`pantallas` = rutas donde aplica; prefijo).
 // Los procedimientos de la planta (cómo se hace un maple, limpieza, etc.) no van acá: los escribe el cliente.
 
 export interface Guia {
   id: string;
-  area: 'Primeros pasos' | 'Planta' | 'Ventas' | 'Compras' | 'Plata' | 'Tablero' | 'Ajustes';
+  area: 'Primeros pasos' | 'Planta' | 'Ventas' | 'Pedidos' | 'Compras' | 'Plata' | 'Tablero' | 'Ajustes';
   titulo: string;
   pantallas: string[];
   pasos: string[];
@@ -15,7 +16,7 @@ export interface Guia {
 /** La guía corresponde a esa pantalla (`pantallas` son prefijos de ruta; '/' es solo el inicio). */
 export const aplica = (g: Guia, path: string) => g.pantallas.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p.endsWith('/') ? p : p + '/') || path.startsWith(p + '?')));
 
-export const GUIAS: Guia[] = [
+const TODAS: Guia[] = [
   {
     id: 'instalar', area: 'Primeros pasos', titulo: 'Instalar el sistema en el iPhone o el iPad', pantallas: ['/'],
     palabras: 'app icono pantalla de inicio celular tablet acceso directo',
@@ -71,7 +72,7 @@ export const GUIAS: Guia[] = [
     id: 'inicio', area: 'Primeros pasos', titulo: 'Hoy: el día en una pantalla', pantallas: ['/'],
     palabras: 'inicio tareas avisos planilla diaria dia vendido cobrado palets pallets alto stock fabrica rapido',
     pasos: [
-      'Es lo primero que ves al entrar. Arriba, en botones grandes, lo de todos los días según tu puesto: "Pallet terminado" (plastificadora), "Cargar camión" (las órdenes abiertas) y "Orden de venta" (gerente).',
+      'Es lo primero que ves al entrar. Arriba, en botones grandes, lo de todos los días según tu puesto: "Pallet terminado" (plastificadora) y "Cargar camión" (los pedidos por entregar).',
       'Si ves ventas o cuentas: lo vendido y lo cobrado del día. Cada tarjeta se toca y lleva al detalle.',
       '"Para cargar": las órdenes de venta abiertas, con cuántos pallets van cargados. Tocá una para abrir la pantalla de carga.',
       'Después: lo que hay en la fábrica por tipo y alto (cuántos pallets de 7, de 6, de 5 y de 4), los pallets de hoy y lo vendido.',
@@ -182,15 +183,15 @@ export const GUIAS: Guia[] = [
     ],
   },
   {
-    id: 'carga', area: 'Ventas', titulo: 'Cargar el camión con la pistola QR', pantallas: ['/ordenes/'],
-    palabras: 'carga camion pistola lector qr escanear mulero orden contador cerrar cancelar imprimir duplicado chofer firma',
+    id: 'carga', area: 'Pedidos', titulo: 'Cargar el camión con la pistola QR', pantallas: ['/ordenes/', '/pedidos/'],
+    palabras: 'carga camion pistola lector qr escanear mulero pedido contador cerrar menos pallets motivo no entraron error',
     pasos: [
-      'Abrí la orden (Hoy › Para cargar, o Ventas › Órdenes). La pantalla queda lista para la pistola.',
-      'A medida que sube cada pallet, escanealo. Suena un OK y el contador del renglón sube (ej.: "MCH-ROJ de 7: 8 de 10").',
-      'Si no corresponde (otro tamaño, color o alto), si ese renglón ya está completo, si el pallet ya se vendió o ya se escaneó, o si el QR no existe, suena un error y lo dice en grande.',
-      'Con el último pallet la orden se cierra sola: descuenta los pallets del stock, registra la venta (pendiente de cobro) e imprime la orden por duplicado: el original lo firma el chofer, el duplicado queda en la fábrica.',
-      'Si en el camión entran menos de lo pedido, el gerente toca "Cerrar con lo cargado" (abajo de todo, en "Si el camión no se lleva todo") y confirma. El mulero no lo ve.',
-      'Si el camión no se lleva nada, el gerente toca "Cancelar orden": los pallets escaneados vuelven al stock.',
+      'Cuando llega el camión, abrí el pedido (Hoy › Pedidos por entregar, o Pedidos) y tocá "Cargar camión". No hace falta emitir nada antes.',
+      'A medida que sube cada pallet, escanealo con la pistola. Suena un OK y arriba, en grande, se ve cuántos van (ej.: "8 de 20").',
+      'Si el pallet no corresponde al pedido (otro tamaño, color o alto), si ya se cargó, si es uno de más o si el QR no existe, suena un error y lo dice en la pantalla. Ese pallet no se suma.',
+      'Con el último pallet el pedido queda entregado y esos pallets salen del stock.',
+      'Si en el camión entran menos (ej.: 18 de 20), tocá "Cerrar con menos pallets" (abajo), elegí el motivo ("No entraron en el camión" o "Error en el pedido") y confirmá. Salen del stock solo los cargados; los que faltan no quedan pendientes.',
+      'Cancelar un pedido entero lo hacen solo el gerente o el dueño, desde el pedido ("Cancelar pedido"). Si se estaba cargando, lo escaneado vuelve al stock.',
     ],
   },
   {
@@ -229,15 +230,14 @@ export const GUIAS: Guia[] = [
     ],
   },
   {
-    id: 'pedidos', area: 'Ventas', titulo: 'Cargar un pedido de un cliente', pantallas: ['/pedidos'],
-    palabras: 'pedido encargo reserva cliente pide entrega fecha comprometido',
+    id: 'pedidos', area: 'Pedidos', titulo: 'Cargar un pedido de un cliente', pantallas: ['/pedidos'],
+    palabras: 'pedido encargo reserva cliente pide pallets alto cargar camion',
     pasos: [
-      'Cuando un cliente encarga maples, en Ventas › Pedidos tocá "Nuevo pedido".',
-      'Elegí el cliente, qué maples y cuántos (en palets o en paquetes): te avisa si hay stock o falta producir.',
-      'Poné para cuándo es y en qué vehículo lo buscan.',
-      'Los pedidos aparecen en Inicio cuando están por vencer. Para entregarlo, abrilo y tocá "Hacer orden de venta": ya viene con el cliente y lo que falta. Cuando se carga el camión, el pedido descuenta lo entregado solo.',
-      'Se cierra solo cuando se entregó todo. Puede entregarse en varios viajes.',
-      'En Stock y palets ves cuánto está comprometido en pedidos.',
+      'Cuando un cliente encarga maples, en Pedidos tocá "Nuevo pedido".',
+      'Elegí el cliente (si es nuevo, con el nombre alcanza).',
+      'Qué pide: el maple, el alto del pallet (5, 6, 7 u 8) y cuántos pallets. Ej.: 20 pallets de MCH-ROJ de 7. Si lleva dos maples o dos altos, agregá otro renglón. Te avisa cuántos hay en stock.',
+      'Guardá. El pedido queda en Pedidos y en Hoy ("Pedidos por entregar") hasta que se cargue su camión.',
+      'Cuando llega el camión, se abre el pedido y se toca "Cargar camión" (ver "Cargar el camión con la pistola QR").',
     ],
   },
   {
@@ -450,6 +450,10 @@ export const GUIAS: Guia[] = [
     ],
   },
 ];
+
+// Período de prueba (prueba.ts): las guías de lo que está oculto no aparecen.
+const OCULTAS_EN_PRUEBA = ['orden', 'cuenta2', 'choferes'];
+export const GUIAS: Guia[] = EN_PRUEBA ? TODAS.filter((g) => !OCULTAS_EN_PRUEBA.includes(g.id)) : TODAS;
 
 export { normalizar } from './filtros';
 

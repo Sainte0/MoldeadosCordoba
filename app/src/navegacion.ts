@@ -1,5 +1,6 @@
 import { ChartColumn, ClipboardList, Coins, Factory, Home, Layers, Receipt, Scale, ScanLine, Settings, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import type { Modulo } from '@moldeados/shared/base';
+import { EN_PRUEBA } from './prueba';
 
 // Mapa de la app: áreas del menú, sus pestañas y las tareas frecuentes. Lo usan el menú, el inicio y el buscador.
 
@@ -14,12 +15,16 @@ export const AREAS: Area[] = [
     { a: '/plastificar', texto: 'Plastificadora', modulo: 'produccion' },
     { a: '/materia-prima', texto: 'Materia prima', modulo: 'materias' },
   ] },
+  // En la prueba la orden de venta y los choferes quedan ocultos (prueba.ts); el camión se carga desde el pedido.
   { texto: 'Ventas', icono: Receipt, pestanas: [
-    { a: '/ordenes', texto: 'Órdenes', modulo: 'ventas' },
+    ...(EN_PRUEBA ? [] : [{ a: '/ordenes', texto: 'Órdenes', modulo: 'ventas' } as Pestana]),
     { a: '/ventas', texto: 'Ventas', modulo: 'ventas' },
+  ] },
+  // Pedidos aparte de Ventas, con Clientes y Choferes adentro (pedido del cliente, dic. 2026).
+  { texto: 'Pedidos', icono: ClipboardList, tambien: EN_PRUEBA ? ['/ordenes'] : [], pestanas: [
     { a: '/pedidos', texto: 'Pedidos', modulo: 'ventas' },
     { a: '/clientes', texto: 'Clientes', modulo: 'ventas' },
-    { a: '/choferes', texto: 'Choferes', modulo: 'ventas' },
+    ...(EN_PRUEBA ? [] : [{ a: '/choferes', texto: 'Choferes', modulo: 'ventas' } as Pestana]),
   ] },
   { texto: 'Compras', icono: ShoppingCart, tambien: ['/pesaje'], pestanas: [
     { a: '/compras', texto: 'Compras y cartón', modulo: 'compras' },
@@ -46,8 +51,10 @@ export const enArea = (area: Area, path: string) => [...area.pestanas.map((x) =>
 // Las 4 primeras que el rol puede hacer, en orden de frecuencia en planta. El resto está en su área del menú.
 export const TAREAS: { a: string; titulo: string; corto: string; detalle: string; icono: typeof Factory; modulo: Modulo; nivel?: 2 | 3 }[] = [
   { a: '/plastificar', titulo: 'Pallet terminado', corto: 'Pallet', detalle: 'Salió de la plastificadora: entra al stock con su etiqueta', icono: Layers, modulo: 'produccion' },
-  { a: '/ordenes', titulo: 'Cargar camión', corto: 'Carga', detalle: 'Escanear los pallets de una orden', icono: ScanLine, modulo: 'carga' },
-  { a: '/ordenes/nueva', titulo: 'Orden de venta', corto: 'Orden', detalle: 'Cliente, chofer y qué se lleva', icono: Truck, modulo: 'ventas', nivel: 3 },
+  ...(EN_PRUEBA
+    ? [{ a: '/pedidos', titulo: 'Cargar camión', corto: 'Carga', detalle: 'Elegí el pedido y escaneá sus pallets', icono: ScanLine, modulo: 'carga' as Modulo }]
+    : [{ a: '/ordenes', titulo: 'Cargar camión', corto: 'Carga', detalle: 'Escanear los pallets de una orden', icono: ScanLine, modulo: 'carga' as Modulo },
+      { a: '/ordenes/nueva', titulo: 'Orden de venta', corto: 'Orden', detalle: 'Cliente, chofer y qué se lleva', icono: Truck, modulo: 'ventas' as Modulo, nivel: 3 as const }]),
   { a: '/dinero/nuevo?tipo=cobro', titulo: 'Pago a cuenta', corto: 'Cobro', detalle: 'Un cliente paga: efectivo, transferencia o cheque', icono: Wallet, modulo: 'cuentas' },
   { a: '/egresos/nuevo', titulo: 'Cargar egreso', corto: 'Egreso', detalle: 'Pagado o pendiente, con foto del comprobante', icono: Coins, modulo: 'gastos' },
   // El cartón también se anota tocándolo en Materia prima (Hoy): por eso va después de cobros y egresos.
@@ -96,6 +103,6 @@ export const puedeTarea = (puede: (m: Modulo, n?: 1 | 2 | 3) => boolean, t: (typ
 export function tareasDe(puede: (m: Modulo, n?: 1 | 2 | 3) => boolean) {
   const mias = TAREAS.filter((t) => puedeTarea(puede, t));
   if (!puede('ventas', 3)) return mias;
-  const primero = ['/ordenes/nueva', '/ordenes'];
+  const primero = EN_PRUEBA ? ['/pedidos/nuevo', '/pedidos'] : ['/ordenes/nueva', '/ordenes'];
   return [...primero.flatMap((a) => mias.filter((t) => t.a === a)), ...mias.filter((t) => !primero.includes(t.a))];
 }

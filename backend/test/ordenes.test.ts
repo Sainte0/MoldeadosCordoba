@@ -3,8 +3,8 @@ import { repartirCuentas } from '@moldeados/shared';
 import { buildApp } from '../src/app.js';
 import { db } from '../src/db.js';
 import { firmar, invalidarPermisos } from '../src/lib/auth.js';
-import { cancelarOrden, cargarPalletPlastificado, cerrarCorta, crearOrden, escanear, numeroDeEscaneo, stockPorAlto } from '../src/features/ordenes.js';
-import { anularVenta } from '../src/features/ventas.service.js';
+import { cancelarOrden, cargarDesdePedido, cargarPalletPlastificado, cerrarCorta, crearOrden, escanear, numeroDeEscaneo, stockPorAlto } from '../src/features/ordenes.js';
+import { anularVenta, guardarPedido } from '../src/features/ventas.service.js';
 
 describe('pedido 01: pallet de plastificadora y orden de venta con QR (moldeados_test)', () => {
   let u: string, roj: string, nat: string, cliente: string;
@@ -49,6 +49,49 @@ describe('pedido 01: pallet de plastificadora y orden de venta con QR (moldeados
     invalidarPermisos();
     expect(await pedir('GET', '/ordenes')).toBe(200);
     expect(await pedir('POST', `/ordenes/${id}/escanear`, { codigo: qr })).toBe(200);
+  });
+
+  it('prueba: pedido en pallets, "Cargar camión" sin orden previa, precio $0 y cierre con menos pallets con su nota', async () => {
+    await db('variantes').update({ precio_maple_centavos: 0 }); // en la prueba todos los maples a $0
+    const p = await guardarPedido(db, u, { clienteId: cliente, fechaEntrega: null, vehiculo: null, notas: null, items: [{ varianteId: roj, alto: 7, pallets: 3 }, { varianteId: roj, alto: 6, pallets: 1 }] });
+    const c1 = await cargarDesdePedido(db, u, p.id);
+    expect((await cargarDesdePedido(db, u, p.id)).id).toBe(c1.id); // tocar dos veces no duplica
+    const [a, b, x] = [await pallet(roj, 7), await pallet(roj, 7), await pallet(roj, 5)];
+    await escanear(db, u, c1.id, String(a));
+    await expect(escanear(db, u, c1.id, String(a))).rejects.toThrow('ya está escaneado');
+    await expect(escanear(db, u, c1.id, String(x))).rejects.toThrow('no corresponde');
+    await expect(escanear(db, u, c1.id, '999999')).rejects.toThrow('no es de ningún pallet');
+    await escanear(db, u, c1.id, String(b));
+    await cerrarCorta(db, u, c1.id, 'No entraron en el camión');
+    expect(await db('pedidos').where({ id: p.id }).first('estado')).toEqual({ estado: 'entregado' });
+    const ventas = await db('ventas').where({ pedido_id: p.id }).select('notas', 'total_centavos');
+    expect(ventas.every((v) => Number(v.total_centavos) === 0)).toBe(true);
+    expect(ventas[0].notas).toMatch(/^Pedido \d{6}\. Se entregaron 2 de 4\. Motivo: No entraron en el camión\. Cerró Gerente el \d\d\/\d\d\/\d{4} \d\d:\d\d\.$/);
+    // Solo esos 2 salieron del stock; el de 5 sigue.
+    expect((await stockPorAlto(db)).map((s) => [s.alto, s.pallets])).toEqual([[5, 1]]);
+    await expect(cargarDesdePedido(db, u, p.id)).rejects.toThrow('ya se entregó');
+  });
+
+  it('prueba: la encargada carga y cierra con menos; cancelar el pedido es del gerente y devuelve lo escaneado', async () => {
+    app ??= await buildApp();
+    const [{ id: enc }] = await db('usuarios').insert({ nombre: 'Lorena', usuario: 'lorena', password_hash: 'x', rol: 'encargado' }).returning('id');
+    const pedir = (quien: string, rol: 'encargado' | 'gerente', method: 'GET' | 'POST', url: string, payload?: object) =>
+      app!.inject({ method, url: `/api${url}`, headers: { authorization: `Bearer ${firmar({ usuarioId: quien, rol })}` }, payload }).then((r) => ({ status: r.statusCode, ...(r.json() as { data?: { id: string; numero: number } }) }));
+    const p = await guardarPedido(db, u, { clienteId: cliente, fechaEntrega: null, vehiculo: null, notas: null, items: [{ varianteId: roj, alto: 7, pallets: 2 }] });
+    const carga = await pedir(enc, 'encargado', 'POST', `/pedidos/${p.numero}/cargar`);
+    expect(carga.status).toBe(200);
+    const a = await pallet(roj, 7);
+    expect((await pedir(enc, 'encargado', 'POST', `/ordenes/${carga.data!.id}/escanear`, { codigo: String(a) })).status).toBe(200);
+    expect((await pedir(enc, 'encargado', 'POST', `/pedidos/${p.id}/estado`, { cancelar: true })).status).toBe(403);
+    expect((await pedir(enc, 'encargado', 'POST', `/ordenes/${carga.data!.id}/cancelar`, { motivo: 'no vino' })).status).toBe(403);
+    expect((await pedir(u, 'gerente', 'POST', `/pedidos/${p.id}/estado`, { cancelar: true, motivo: 'no vino' })).status).toBe(200);
+    expect((await stockPorAlto(db))[0]).toMatchObject({ pallets: 1, enCarga: 0 }); // volvió al stock
+
+    const p2 = await guardarPedido(db, u, { clienteId: cliente, fechaEntrega: null, vehiculo: null, notas: null, items: [{ varianteId: roj, alto: 7, pallets: 2 }] });
+    const c2 = await pedir(enc, 'encargado', 'POST', `/pedidos/${p2.numero}/cargar`);
+    await pedir(enc, 'encargado', 'POST', `/ordenes/${c2.data!.id}/escanear`, { codigo: String(a) });
+    expect((await pedir(enc, 'encargado', 'POST', `/ordenes/${c2.data!.id}/cerrar`, { motivo: 'Error en el pedido' })).status).toBe(200);
+    expect(await db('pedidos').where({ id: p2.id }).first('estado')).toEqual({ estado: 'entregado' });
   });
 
   it('lee el número del QR (URL o número solo, aunque la pistola cambie la barra)', () => {

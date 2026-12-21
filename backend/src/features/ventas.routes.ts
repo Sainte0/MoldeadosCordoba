@@ -9,6 +9,7 @@ import { auditar } from '../lib/auditoria.js';
 import { ConflictError, NotFoundError } from '../lib/errors.js';
 import { atencion, recompra } from './avisos.service.js';
 import { avisar } from './avisos-vivo.js';
+import { cancelarOrdenEn } from './ordenes.js';
 import { cobroPorVenta, actualizarEstadoPedido, despachadoDelPedido, guardarFirma, guardarPedido, anularMovimiento, anularVenta, cambiarEstadoCheque, crearMovimiento, crearVenta, cuentaCorriente, preciosParaCliente, saldos } from './ventas.service.js';
 
 // Clientes, precios, ventas (despacho de palets), bancos, cobros/pagos y cuentas corrientes.
@@ -30,16 +31,17 @@ async function guardarPreciosCliente(trx: Knex.Transaction, clienteId: string, p
   }
 }
 
-/** Pedido nuevo: les llega a quienes ven ventas o producción (planta tiene que saber qué preparar). */
+/** Pedido nuevo: les llega a quienes ven ventas o cargan camiones (la encargada tiene que saber qué preparar). */
 async function avisarPedidoNuevo(autor: string, pedidoId: string): Promise<void> {
   const p = await db('pedidos as p').join('clientes as c', 'c.id', 'p.cliente_id').where('p.id', pedidoId)
-    .first('p.numero', 'c.nombre as cliente', db.raw("to_char(p.fecha_entrega, 'YYYY-MM-DD') as entrega"));
+    .first('p.numero', 'c.nombre as cliente', db.raw("to_char(p.fecha_entrega, 'YYYY-MM-DD') as entrega"),
+      db.raw(`(select string_agg(i.pallets || ' ' || v.codigo || ' de ' || i.alto, ' + ' order by v.codigo, i.alto) from pedido_items i join variantes v on v.id = i.variante_id where i.pedido_id = p.id and i.pallets is not null) as resumen`));
   if (!p) return;
   const m = await matriz(db);
-  const roles = (Object.keys(m) as (keyof typeof m)[]).filter((r) => m[r].ventas >= 1 || m[r].produccion >= 1);
+  const roles = (Object.keys(m) as (keyof typeof m)[]).filter((r) => m[r].ventas >= 1 || m[r].carga >= 1);
   const ids = (await db('usuarios').whereIn('rol', roles).where({ activo: true }).whereNull('deleted_at').whereNot({ id: autor }).select('id')).map((u) => u.id);
   const [a, mm, d] = (p.entrega ?? '').split('-');
-  await avisar(db, ids, { tipo: 'pedido', titulo: `Pedido nuevo de ${p.cliente}`, detalle: p.entrega ? `Para el ${d}/${mm}/${a}` : 'Sin fecha de entrega', ruta: `/pedidos/${p.numero}` });
+  await avisar(db, ids, { tipo: 'pedido', titulo: `Pedido nuevo de ${p.cliente}`, detalle: p.entrega ? `Para el ${d}/${mm}/${a}` : (p.resumen ?? 'Sin fecha de entrega'), ruta: `/pedidos/${p.numero}` });
 }
 
 export async function ventasRoutes(app: FastifyInstance): Promise<void> {
@@ -195,7 +197,7 @@ export async function ventasRoutes(app: FastifyInstance): Promise<void> {
           if (q.cuenta === '1' || q.cuenta === '2') qb.where('v.con_factura', q.cuenta === '1');
         })
         .modify(buscar(q.q, ['c.nombre', 'v.retira', 'v.patente', 'v.nro_factura'], 'v.numero'))
-        .select('v.id', 'v.numero', 'v.fecha', 'v.total_centavos as total', 'v.con_factura as conFactura', 'v.retira', 'v.anulado_at as anuladoAt', 'c.nombre as cliente', 'v.orden_id as ordenId',
+        .select('v.id', 'v.numero', 'v.fecha', 'v.total_centavos as total', 'v.con_factura as conFactura', 'v.retira', 'v.anulado_at as anuladoAt', 'c.nombre as cliente', 'v.orden_id as ordenId', 'v.notas',
           db.raw('(select count(i.palet_id)::int from venta_items i where i.venta_id = v.id) as palets'),
           db.raw('(select coalesce(sum(i.maples), 0)::int from venta_items i where i.venta_id = v.id) as maples'),
           db.raw("exists (select 1 from venta_items i where i.venta_id = v.id and i.calidad = 'segunda') as segunda"),
@@ -260,8 +262,9 @@ export async function ventasRoutes(app: FastifyInstance): Promise<void> {
   // ---------- Pedidos ----------
   const SUMA_DESPACHADO = `coalesce((select sum(pa.paquetes) from palets pa join ventas ve on ve.id = pa.venta_id
     where ve.pedido_id = p.id and ve.anulado_at is null), 0)::int`;
+  // Los pedidos los ve también quien carga camiones (la encargada, en la compu de abajo): carga desde el pedido.
   app.get<{ Querystring: { estado?: string; clienteId?: string; q?: string } }>('/pedidos', async (req) => {
-    await requerir(db, req, 'ventas', 1);
+    await requerirAlguno(db, req, [['ventas', 1], ['carga', 1]]);
     const { estado = 'abierto', clienteId, q } = req.query;
     return {
       data: await db('pedidos as p').join('clientes as c', 'c.id', 'p.cliente_id')
@@ -273,22 +276,33 @@ export async function ventasRoutes(app: FastifyInstance): Promise<void> {
         .select('p.id', 'p.numero', 'p.estado', 'p.fecha_entrega as fechaEntrega', 'p.vehiculo', 'p.notas', 'p.created_at as cargadoAt', 'c.id as clienteId', 'c.nombre as cliente',
           db.raw('(select sum(i.paquetes) from pedido_items i where i.pedido_id = p.id)::int as paquetes'),
           db.raw(`${SUMA_DESPACHADO} as despachado`),
-          db.raw(`(select string_agg(v.codigo || ' × ' || i.paquetes, ', ' order by v.codigo) from pedido_items i join variantes v on v.id = i.variante_id where i.pedido_id = p.id) as resumen`))
+          db.raw(`(select string_agg(case when i.pallets is null then v.codigo || ' × ' || i.paquetes || ' paq.' else i.pallets || ' ' || v.codigo || ' de ' || i.alto end, ' + ' order by v.codigo, i.alto) from pedido_items i join variantes v on v.id = i.variante_id where i.pedido_id = p.id) as resumen`),
+          db.raw('(select sum(i.pallets) from pedido_items i where i.pedido_id = p.id)::int as pallets'),
+          db.raw(`(select count(*) from orden_palets op join ordenes o on o.id = op.orden_id where o.pedido_id = p.id and op.vigente and o.estado <> 'cancelada')::int as cargados`),
+          db.raw(`exists (select 1 from ordenes o where o.pedido_id = p.id and o.estado = 'abierta') as cargando`))
         .orderByRaw('p.fecha_entrega asc nulls last, p.numero desc').limit(200),
     };
   });
   app.get<{ Params: { id: string } }>('/pedidos/:id', async (req) => {
-    await requerir(db, req, 'ventas', 1);
+    await requerirAlguno(db, req, [['ventas', 1], ['carga', 1]]);
     req.params.id = await idPorNumero(db, 'pedidos', req.params.id);
     const p = await db('pedidos as p').join('clientes as c', 'c.id', 'p.cliente_id').join('usuarios as u', 'u.id', 'p.usuario_id').where('p.id', uuidOk(req.params.id) ?? null)
       .first('p.id', 'p.numero', 'p.estado', 'p.fecha_entrega as fechaEntrega', 'p.vehiculo', 'p.notas', 'p.created_at as cargadoAt', 'u.nombre as cargadoPor', 'c.id as clienteId', 'c.nombre as cliente');
     if (!p) throw new NotFoundError('No encontramos ese pedido');
     const hecho = await despachadoDelPedido(db, p.id);
     const items = (await db('pedido_items as i').join('variantes as v', 'v.id', 'i.variante_id').where('i.pedido_id', p.id)
-      .select('v.id as varianteId', 'v.codigo', 'v.nombre', 'v.color_hex as colorHex', 'v.maples_por_paquete as maplesPorPaquete', 'i.paquetes').orderBy('v.codigo'))
+      .select('v.id as varianteId', 'v.codigo', 'v.nombre', 'v.color_hex as colorHex', 'v.maples_por_paquete as maplesPorPaquete', 'i.paquetes', 'i.alto', 'i.pallets',
+        db.raw(`(select count(*) from orden_palets op join ordenes o on o.id = op.orden_id join palets pa on pa.id = op.palet_id
+          where o.pedido_id = i.pedido_id and op.vigente and o.estado <> 'cancelada' and pa.variante_id = i.variante_id and pa.alto = i.alto)::int as cargados`))
+      .orderBy(['v.codigo', 'i.alto']))
       .map((i) => ({ ...i, despachado: hecho.get(i.varianteId) ?? 0 }));
+    // Las cargas del camión (la abierta, para seguir; la cerrada, con lo que se entregó y por qué).
+    const cargas = await db('ordenes as o').where('o.pedido_id', p.id).whereNot('o.estado', 'cancelada').orderBy('o.created_at')
+      .select('o.id', 'o.numero', 'o.estado', 'o.motivo', 'o.cerrada_at as cerradaAt', db.raw('(select nombre from usuarios where id = o.cerrada_por) as "cerradaPor"'),
+        db.raw('(select sum(cantidad) from orden_items where orden_id = o.id)::int as pedidos'),
+        db.raw('(select count(*) from orden_palets where orden_id = o.id and vigente)::int as cargados'));
     const ventas = await db('ventas').where({ pedido_id: p.id }).orderBy('fecha').select('id', 'numero', 'fecha', 'retira', 'total_centavos as total', 'anulado_at as anuladoAt');
-    return { data: { ...p, items, ventas } };
+    return { data: { ...p, items, ventas, cargas } };
   });
   app.post('/pedidos', async (req, reply) => {
     const s = await requerir(db, req, 'ventas', 2);
@@ -301,13 +315,20 @@ export async function ventasRoutes(app: FastifyInstance): Promise<void> {
     if (!uuidOk(req.params.id)) throw new NotFoundError('No encontramos ese pedido');
     return { data: await guardarPedido(db, s.usuarioId, pedidoSchema.parse(req.body), req.params.id) };
   });
+  // Cancelar o reabrir un pedido entero: solo el gerente o el dueño (la encargada puede cerrar con menos pallets, no esto).
   app.post<{ Params: { id: string }; Body: { cancelar?: boolean; motivo?: string } }>('/pedidos/:id/estado', async (req) => {
-    const s = await requerir(db, req, 'ventas', 2);
+    const s = await requerir(db, req, 'ventas', 3);
     if (!uuidOk(req.params.id)) throw new NotFoundError('No encontramos ese pedido');
     await db.transaction(async (trx) => {
       const p = await trx('pedidos').where({ id: req.params.id }).forUpdate().first('id', 'estado');
       if (!p) throw new NotFoundError('No encontramos ese pedido');
-      if (req.body?.cancelar) await trx('pedidos').where({ id: p.id }).update({ estado: 'cancelado', updated_at: trx.fn.now() });
+      if (req.body?.cancelar) {
+        if (p.estado === 'entregado') throw new ConflictError('Este pedido ya se entregó: para deshacerlo, anulá su venta.');
+        // Si se estaba cargando, los pallets escaneados vuelven al stock.
+        const abierta = await trx('ordenes').where({ pedido_id: p.id, estado: 'abierta' }).first('id');
+        if (abierta) await cancelarOrdenEn(trx, s.usuarioId, abierta.id, `Pedido cancelado${req.body.motivo ? `: ${req.body.motivo}` : ''}`);
+        await trx('pedidos').where({ id: p.id }).update({ estado: 'cancelado', updated_at: trx.fn.now() });
+      }
       else { await trx('pedidos').where({ id: p.id }).update({ estado: 'abierto', updated_at: trx.fn.now() }); await actualizarEstadoPedido(trx, p.id); }
       await auditar(trx, { usuarioId: s.usuarioId, accion: req.body?.cancelar ? 'anular' : 'editar', entidad: 'pedido', entidadId: p.id, motivo: req.body?.motivo ?? (req.body?.cancelar ? 'Cancelado' : 'Reabierto') });
     });

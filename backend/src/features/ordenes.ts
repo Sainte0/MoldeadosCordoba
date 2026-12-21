@@ -69,11 +69,38 @@ export async function crearOrden(k: Knex, usuarioId: string, i: OrdenInput) {
   });
 }
 
+/**
+ * Período de prueba: "Cargar camión" desde el pedido, sin orden de venta previa. Por dentro arma la misma orden (así
+ * se reusan el escaneo, los controles y el cierre) con lo del pedido, sin chofer y con los precios del cliente (en la
+ * prueba, $0). Si ya hay una carga abierta para ese pedido, la devuelve: tocar dos veces no duplica.
+ */
+export async function cargarDesdePedido(k: Knex, usuarioId: string, pedidoId: string) {
+  return k.transaction(async (trx) => {
+    const p = await trx('pedidos as p').join('clientes as c', 'c.id', 'p.cliente_id').where('p.id', pedidoId).forUpdate('p')
+      .first('p.id', 'p.numero', 'p.estado', 'p.cliente_id', 'c.condicion_pago', 'c.porcentaje_cuenta1');
+    if (!p) throw new NotFoundError('No encontramos ese pedido');
+    const abierta = await trx('ordenes').where({ pedido_id: pedidoId, estado: 'abierta' }).first('id', 'numero');
+    if (abierta) return abierta as { id: string; numero: number };
+    if (p.estado !== 'abierto') throw new ConflictError(p.estado === 'entregado' ? 'Este pedido ya se entregó.' : 'Este pedido está cancelado.');
+    const items = await trx('pedido_items').where({ pedido_id: pedidoId }).select('variante_id', 'alto', 'pallets');
+    if (!items.length || items.some((i) => !i.alto || !i.pallets)) throw new ValidationError('Este pedido no dice de qué alto ni cuántos pallets: editalo antes de cargar.');
+    const precios = await preciosParaCliente(trx, p.cliente_id);
+    const mixta = p.condicion_pago === 'mixta' && p.porcentaje_cuenta1;
+    const [o] = await trx('ordenes').insert({
+      cliente_id: p.cliente_id, pedido_id: pedidoId, fecha: trx.raw('current_date'), condicion_pago: mixta ? 'mixta' : p.condicion_pago === 'mixta' ? 'cuenta1' : p.condicion_pago,
+      porcentaje_cuenta1: mixta ? p.porcentaje_cuenta1 : null, notas: `Pedido ${nro(p.numero)}`, usuario_id: usuarioId,
+    }).returning(['id', 'numero']);
+    await trx('orden_items').insert(items.map((i) => ({ orden_id: o.id, variante_id: i.variante_id, alto: i.alto, cantidad: i.pallets, precio_maple_centavos: precios.get(i.variante_id) ?? 0 })));
+    await auditar(trx, { usuarioId, accion: 'crear', entidad: 'orden', entidadId: o.id, despues: { desdePedido: p.numero } });
+    return o as { id: string; numero: number };
+  });
+}
+
 /** Lo que muestra la pantalla de carga: cada renglón con cuántos van escaneados. */
 export async function verOrden(k: Knex | Knex.Transaction, id: string) {
   const o = await k('ordenes as o').join('clientes as c', 'c.id', 'o.cliente_id').leftJoin('choferes as ch', 'ch.id', 'o.chofer_id').where('o.id', id)
     .first('o.id', 'o.numero', 'o.fecha', 'o.estado', 'o.condicion_pago as condicionPago', 'o.porcentaje_cuenta1 as porcentajeCuenta1', 'o.notas', 'o.motivo', db.raw('(select numero from pedidos where id = o.pedido_id) as "pedidoNumero"'),
-      'o.created_at as creadaAt', 'o.cerrada_at as cerradaAt', 'c.id as clienteId', 'c.nombre as cliente', 'c.cuit',
+      'o.created_at as creadaAt', 'o.cerrada_at as cerradaAt', db.raw('(select nombre from usuarios where id = o.cerrada_por) as "cerradaPor"'), 'c.id as clienteId', 'c.nombre as cliente', 'c.cuit',
       k.raw("nullif(trim(coalesce(ch.nombre, '') || ' ' || coalesce(ch.apellido, '')), '') as chofer"), 'ch.dni', 'ch.patente', 'ch.vehiculo');
   if (!o) throw new NotFoundError('No encontramos esa orden');
   const items = await k('orden_items as i').join('variantes as v', 'v.id', 'i.variante_id').where('i.orden_id', id)
@@ -98,9 +125,11 @@ export const numeroDeEscaneo = (texto: string): number | null => {
 export async function escanear(k: Knex, usuarioId: string, ordenId: string, codigo: string) {
   return k.transaction(async (trx) => {
     // Bloquea la orden: dos escaneos a la vez no pueden pasarse del total.
-    const o = await trx('ordenes').where({ id: ordenId }).forUpdate().first('id', 'estado');
+    const o = await trx('ordenes').where({ id: ordenId }).forUpdate().first('id', 'estado', 'pedido_id');
     if (!o) throw new NotFoundError('No encontramos esa orden');
-    if (o.estado !== 'abierta') throw new ConflictError('Esta orden ya está cerrada: no acepta más pallets.');
+    // Cargada desde el pedido (período de prueba): los mensajes hablan del pedido.
+    const esto = o.pedido_id ? 'este pedido' : 'esta orden';
+    if (o.estado !== 'abierta') throw new ConflictError(`La carga de ${esto} ya está cerrada: no acepta más pallets.`);
     const n = numeroDeEscaneo(codigo);
     const p = n === null ? null : await trx('palets as p').join('variantes as v', 'v.id', 'p.variante_id').where('p.numero', n).forUpdate('p')
       .first('p.id', 'p.numero', 'p.variante_id', 'p.alto', 'p.anulado_at', 'p.venta_id', 'p.suelto', 'v.codigo');
@@ -108,13 +137,13 @@ export async function escanear(k: Knex, usuarioId: string, ordenId: string, codi
     if (p.anulado_at) throw new ConflictError(`El pallet ${nro(p.numero)} está anulado.`);
     if (p.venta_id) throw new ConflictError(`El pallet ${nro(p.numero)} ya se vendió.`);
     const otra = await trx('orden_palets as op').join('ordenes as o', 'o.id', 'op.orden_id').where({ 'op.palet_id': p.id, 'op.vigente': true }).first('o.id', 'o.numero');
-    if (otra) throw new ConflictError(otra.id === ordenId ? `El pallet ${nro(p.numero)} ya está escaneado.` : `El pallet ${nro(p.numero)} ya está cargado en la orden ${nro(otra.numero)}.`);
+    if (otra) throw new ConflictError(otra.id === ordenId ? `El pallet ${nro(p.numero)} ya está escaneado.` : `El pallet ${nro(p.numero)} ya está cargado en otro camión.`);
     const items = await trx('orden_items as i').where('i.orden_id', ordenId)
       .select('i.id', 'i.variante_id', 'i.alto', 'i.cantidad', trx.raw('(select count(*) from orden_palets op where op.item_id = i.id and op.vigente)::int as cargados'));
-    if (items.every((i) => i.cargados >= i.cantidad)) throw new ConflictError('La orden ya está completa.');
+    if (items.every((i) => i.cargados >= i.cantidad)) throw new ConflictError(`${o.pedido_id ? 'El pedido ya está completo' : 'La orden ya está completa'}: es un pallet de más.`);
     const item = items.find((i) => i.variante_id === p.variante_id && i.alto === p.alto);
-    if (!item) throw new ValidationError(`El pallet ${nro(p.numero)} es ${p.codigo} de ${p.alto}: no corresponde a esta orden.`);
-    if (item.cargados >= item.cantidad) throw new ConflictError(`Ya están todos los ${p.codigo} de ${p.alto} (${item.cantidad} de ${item.cantidad}).`);
+    if (!item) throw new ValidationError(`El pallet ${nro(p.numero)} es ${p.codigo} de ${p.alto}: no corresponde a ${esto}.`);
+    if (item.cargados >= item.cantidad) throw new ConflictError(`Ya están todos los ${p.codigo} de ${p.alto} (${item.cantidad} de ${item.cantidad}): es un pallet de más.`);
     await trx('orden_palets').insert({ orden_id: ordenId, item_id: item.id, palet_id: p.id, usuario_id: usuarioId });
     const completa = items.every((i) => (i.id === item.id ? i.cargados + 1 : i.cargados) >= i.cantidad);
     // Último pallet: se cierra sola (descuenta stock y registra la venta).
@@ -133,6 +162,15 @@ async function cerrar(trx: Knex.Transaction, usuarioId: string, ordenId: string,
     .where({ 'op.orden_id': ordenId, 'op.vigente': true })
     .select('p.id', 'p.variante_id', 'p.paquetes', 'v.maples_por_paquete', 'i.precio_maple_centavos as precio');
   if (!palets.length) throw new ValidationError('No se escaneó ningún pallet. Si el camión no se lleva nada, cancelá la orden.');
+  // Cerrada con menos pallets: la nota queda en la venta (el resumen de ventas la muestra) con quién y cuándo. Nunca
+  // figura lo pedido como entregado.
+  const pedidos = Number((await trx('orden_items').where({ orden_id: ordenId }).sum<{ n: string }>('cantidad as n').first())?.n ?? 0);
+  let nota = o.pedido_id ? `Pedido ${nro((await trx('pedidos').where({ id: o.pedido_id }).first('numero')).numero)}` : `Orden ${nro(o.numero)}`;
+  if (palets.length < pedidos) {
+    const quien = await trx('usuarios').where({ id: usuarioId }).first('nombre');
+    const cuando = (await trx.raw("select to_char(now() at time zone 'America/Argentina/Buenos_Aires', 'DD/MM/YYYY HH24:MI') as t")).rows[0].t as string;
+    nota += `. Se entregaron ${palets.length} de ${pedidos}${motivo ? `. Motivo: ${motivo.replace(/\.$/, '')}` : ''}. Cerró ${quien?.nombre ?? '—'} el ${cuando}.`;
+  }
   const ch = o.chofer_id ? await trx('choferes').where({ id: o.chofer_id }).first('nombre', 'apellido', 'patente', 'vehiculo') : null;
   const reparto = palets.map((p) => ({ p, ...repartirCuentas(p.paquetes * p.maples_por_paquete, o.condicion_pago, o.porcentaje_cuenta1) }));
   const ventas: string[] = [];
@@ -144,7 +182,7 @@ async function cerrar(trx: Knex.Transaction, usuarioId: string, ordenId: string,
     const [v] = await trx('ventas').insert({
       orden_id: ordenId, pedido_id: o.pedido_id, cliente_id: o.cliente_id, fecha: o.fecha, con_factura: cuenta === 'cuenta1', iva_bp: ivaBp,
       neto_centavos: t.neto, iva_centavos: t.iva, total_centavos: t.total, vehiculo: ch?.vehiculo ?? null, patente: ch?.patente ?? null,
-      retira: ch ? `${ch.nombre} ${ch.apellido}` : null, notas: `Orden ${nro(o.numero)}`, usuario_id: usuarioId,
+      retira: ch ? `${ch.nombre} ${ch.apellido}` : null, notas: nota, usuario_id: usuarioId,
     }).returning(['id', 'numero']);
     await trx('venta_items').insert(items.map((it) => ({
       venta_id: v.id, palet_id: it.palet.id, variante_id: it.palet.variante_id, maples: it.maples, precio_maple_centavos: it.precioMaple, subtotal_centavos: it.maples * it.precioMaple, calidad: 'primera',
@@ -168,15 +206,18 @@ export async function cerrarCorta(k: Knex, usuarioId: string, ordenId: string, m
 }
 
 export async function cancelarOrden(k: Knex, usuarioId: string, ordenId: string, motivo: string) {
-  await k.transaction(async (trx) => {
-    const o = await trx('ordenes').where({ id: ordenId }).forUpdate().first('estado');
-    if (!o) throw new NotFoundError('No encontramos esa orden');
-    if (o.estado !== 'abierta') throw new ConflictError('Esta orden ya está cerrada o cancelada');
-    // Los pallets que se habían escaneado vuelven al stock.
-    await trx('orden_palets').where({ orden_id: ordenId, vigente: true }).update({ vigente: false });
-    await trx('ordenes').where({ id: ordenId }).update({ estado: 'cancelada', cerrada_at: trx.fn.now(), cerrada_por: usuarioId, motivo, updated_at: trx.fn.now() });
-    await auditar(trx, { usuarioId, accion: 'anular', entidad: 'orden', entidadId: ordenId, motivo });
-  });
+  await k.transaction((trx) => cancelarOrdenEn(trx, usuarioId, ordenId, motivo));
+}
+
+/** Cancela dentro de una transacción abierta (también la usa cancelar un pedido que se estaba cargando). */
+export async function cancelarOrdenEn(trx: Knex.Transaction, usuarioId: string, ordenId: string, motivo: string) {
+  const o = await trx('ordenes').where({ id: ordenId }).forUpdate().first('estado');
+  if (!o) throw new NotFoundError('No encontramos esa orden');
+  if (o.estado !== 'abierta') throw new ConflictError('Esta orden ya está cerrada o cancelada');
+  // Los pallets que se habían escaneado vuelven al stock.
+  await trx('orden_palets').where({ orden_id: ordenId, vigente: true }).update({ vigente: false });
+  await trx('ordenes').where({ id: ordenId }).update({ estado: 'cancelada', cerrada_at: trx.fn.now(), cerrada_por: usuarioId, motivo, updated_at: trx.fn.now() });
+  await auditar(trx, { usuarioId, accion: 'anular', entidad: 'orden', entidadId: ordenId, motivo });
 }
 
 // ---------- Rutas ----------
@@ -265,9 +306,14 @@ export async function ordenesRoutes(app: FastifyInstance): Promise<void> {
     const s = await requerirAlguno(db, req, [['carga', 2], ['ventas', 2]]);
     return { data: await escanear(db, s.usuarioId, uuidOk(req.params.id) ?? '00000000-0000-0000-0000-000000000000', String(req.body?.codigo ?? '').slice(0, 300)) };
   });
-  // Cerrar con lo cargado y cancelar: solo el gerente (o el dueño), desde la compu. El mulero no.
+  // Período de prueba: el camión se carga directo desde el pedido (quien carga camiones, no solo el gerente).
+  app.post<{ Params: { id: string } }>('/pedidos/:id/cargar', async (req) => {
+    const s = await requerir(db, req, 'carga', 2);
+    return { data: await cargarDesdePedido(db, s.usuarioId, uuidOk(await idPorNumero(db, 'pedidos', req.params.id)) ?? '00000000-0000-0000-0000-000000000000') };
+  });
+  // "Cerrar con menos pallets": lo hace quien carga (la encargada); cancelar la orden entera, solo el gerente o el dueño.
   app.post<{ Params: { id: string }; Body: { motivo?: string } }>('/ordenes/:id/cerrar', async (req) => {
-    const s = await requerir(db, req, 'ventas', 3);
+    const s = await requerirAlguno(db, req, [['carga', 2], ['ventas', 3]]);
     await cerrarCorta(db, s.usuarioId, uuidOk(req.params.id) ?? '00000000-0000-0000-0000-000000000000', req.body?.motivo?.trim().slice(0, 500) || null);
     return { data: { ok: true } };
   });

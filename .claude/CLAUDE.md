@@ -28,11 +28,15 @@ en el **mismo VPS que Centrolab y Hassuru**.
 - **Parte de producción:** fecha + turno (mañana/tarde) + máquina + variante + horas + paquetes de 60.
 - **Palet:** 3 × 2 paquetes por camada × alto (5 a 8). Entra al stock al terminar de plastificarlo (Planta › Plastificadora), sin depender de la producción por turno (esa carga queda escondida, para costos futuros).
 - **Orden de venta:** la emite el gerente (cliente, chofer, renglones maple + alto + cantidad); el mulero escanea cada pallet con la pistola; con el último se cierra sola, registra la venta e imprime por duplicado.
+- **Período de prueba (desde 4/1/2027, `app/src/prueba.ts` → `EN_PRUEBA`):** sin orden de venta, choferes, condición de pago ni
+  remito impreso (ocultos, no borrados). El pedido es maple + alto + cantidad de pallets; la encargada abre el pedido y toca
+  "Cargar camión" (por dentro arma la orden). "Cerrar con menos pallets" (motivo a elegir) lo hace quien carga; cancelar un
+  pedido, solo gerente o dueño. Precios en $0 los carga el cliente.
 - **Cuenta 1 / Cuenta 2 / Mixta:** condición de pago del cliente (Cuenta 1 = `con_factura`). En pantalla **nunca** "con/sin factura", "en blanco/negro": solo Cuenta 1, Cuenta 2, Mixta.
 - **Medios de pago:** efectivo, transferencia, Mercado Pago, e-cheq (banco), cheque físico (banco, nro., fecha de cobro).
 
 ## Diseño
-- **Ultra simple (pedido explícito del cliente).** El menú tiene 5 áreas fijas — Planta, Ventas, Compras, Plata,
+- **Ultra simple (pedido explícito del cliente).** El menú tiene 6 áreas fijas — Planta, Ventas, Pedidos (con Clientes y Choferes adentro, pedido del cliente dic. 2026), Compras, Plata,
   Tablero — más Ajustes (configuración). Lo de adentro va en pestañas del área (`AREAS` en `app/src/App.tsx`).
   **Una función nueva entra en un área existente; nunca se agrega un ítem al menú.** El inicio muestra solo las 4
   tareas más frecuentes del rol.

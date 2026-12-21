@@ -17,6 +17,7 @@ import { Recorrido } from './Recorrido';
 import { useAvisosEnVivo, type AvisoVivo } from './vivo';
 import { desactivarPush, reafirmarPush } from './push';
 import { Inicio } from './pages/Inicio';
+import { EN_PRUEBA } from './prueba';
 
 // El buscador (con el texto de todas las guías) se baja recién la primera vez que se abre.
 const BuscadorGlobal = cargar(() => import('./BuscadorGlobal').then((m) => ({ default: m.BuscadorGlobal })));
@@ -230,11 +231,11 @@ export function App() {
           <Route path="/gastos/nuevo" element={<Navigate to="/egresos/nuevo" replace />} />
           {p('gastos') && <Route path="/caja" element={<Caja />} />}
           {/* La venta sale de la orden de venta (pedido 01): el link viejo de "Vender palets" lleva ahí. */}
-          <Route path="/ventas/nueva" element={<Navigate to="/ordenes/nueva" replace />} />
+          <Route path="/ventas/nueva" element={<Navigate to={EN_PRUEBA ? '/pedidos' : '/ordenes/nueva'} replace />} />
           {p('ventas') && <Route path="/ventas" element={<Ventas />} />}
-          {p('ventas') && <Route path="/pedidos" element={<Pedidos />} />}
+          {(p('ventas') || p('carga')) && <Route path="/pedidos" element={<Pedidos />} />}
           {p('ventas', 2) && <Route path="/pedidos/nuevo" element={<NuevoPedido />} />}
-          {p('ventas') && <Route path="/pedidos/:id" element={<PedidoDetalleVista />} />}
+          {(p('ventas') || p('carga')) && <Route path="/pedidos/:id" element={<PedidoDetalleVista />} />}
           {p('ventas') && <Route path="/ventas/:id" element={<VentaDetalle />} />}
           {p('ventas') && <Route path="/clientes" element={<Clientes />} />}
           {p('ventas') && <Route path="/precios" element={<Precios />} />}
@@ -247,11 +248,12 @@ export function App() {
           {p('produccion') && <Route path="/palets" element={<Palets />} />}
           {p('produccion', 2) && <Route path="/palets/nuevo" element={<NuevoPalet />} />}
           {p('produccion', 2) && <Route path="/plastificar" element={<Plastificar />} />}
-          {(p('ventas') || p('carga')) && <Route path="/ordenes" element={<Ordenes />} />}
-          {p('ventas', 3) && <Route path="/ordenes/nueva" element={<NuevaOrden />} />}
-          {!p('ventas', 3) && <Route path="/ordenes/nueva" element={<Navigate to="/ordenes" replace />} />}
+          {/* Período de prueba: sin orden de venta; las cargas se abren desde el pedido (prueba.ts). */}
+          {(p('ventas') || p('carga')) && <Route path="/ordenes" element={EN_PRUEBA ? <Navigate to="/pedidos" replace /> : <Ordenes />} />}
+          {!EN_PRUEBA && p('ventas', 3) && <Route path="/ordenes/nueva" element={<NuevaOrden />} />}
+          {(EN_PRUEBA || !p('ventas', 3)) && <Route path="/ordenes/nueva" element={<Navigate to={EN_PRUEBA ? '/pedidos' : '/ordenes'} replace />} />}
           {(p('ventas') || p('carga')) && <Route path="/ordenes/:id" element={<OrdenCarga />} />}
-          {p('ventas') && <Route path="/choferes" element={<Choferes />} />}
+          {!EN_PRUEBA && p('ventas') && <Route path="/choferes" element={<Choferes />} />}
           {/* El QR del palet: cualquiera con usuario lo abre; lo que ve depende de sus permisos. */}
           {/* Sin permiso para cargar, "…/nuevo" no tiene que caer en la ficha de detalle (pediría el registro "nuevo"). */}
           {([['/compras/nueva', 'compras'], ['/pedidos/nuevo', 'ventas'], ['/produccion/nuevo', 'produccion'], ['/palets/nuevo', 'produccion']] as const)

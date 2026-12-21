@@ -7,6 +7,7 @@ import { api, useSesion, verFecha } from '../api';
 import { useDemorado, useFiltros } from '../filtros';
 import { useClientes, useVariantes, type Cliente } from '../datos';
 import { ParaVender } from './Avisos';
+import { EN_PRUEBA } from '../prueba';
 import { Aviso, Buscador, Cabecera, Campo, Cargando, Dialogo, Entrada, EntradaNumero, Opciones, Confirmar } from '../ui';
 
 const VACIO: Omit<Cliente, 'id'> = { nombre: '', cuit: '', telefono: '', email: '', direccion: '', vehiculoHabitual: null, notas: '', condicionPago: 'cuenta1', porcentajeCuenta1: null };
@@ -30,15 +31,15 @@ export function Clientes() {
       </div>
       {/* Los que dejaron de comprar, en su pestaña: arriba de la lista empujaban a los clientes fuera de la pantalla. */}
       {f.ver === 'vender' ? <ParaVender onFicha={(id) => { const c = data?.find((x) => x.id === id); if (c) setEditando(c); }} /> : isLoading ? <Cargando /> : !data?.length ? <div className="hoja vacio"><p>{f.q ? 'Nadie con ese nombre.' : 'Todavía no hay clientes. Se agregan acá o al vender.'}</p></div> : f.ver === 'tabla' ? (
-        // Todos los clientes juntos con su precio acordado por maple y su condición de pago.
+        // Todos los clientes juntos con su precio acordado por maple y su condición de pago (oculta en la prueba).
         <div className="hoja tabla-scroll">
           <table className="tabla-balance">
-            <thead><tr><th>Cliente</th><th>Condición</th>{(variantes ?? []).filter((v) => v.activo).map((v) => <th key={v.id} className="num">{v.codigo}</th>)}</tr></thead>
+            <thead><tr><th>Cliente</th>{!EN_PRUEBA && <th>Condición</th>}{(variantes ?? []).filter((v) => v.activo).map((v) => <th key={v.id} className="num">{v.codigo}</th>)}</tr></thead>
             <tbody>
               {data.map((c) => (
                 <tr key={c.id} onClick={() => setEditando(c)} style={{ cursor: 'pointer' }}>
                   <td><b>{c.nombre}</b></td>
-                  <td>{verCondicion(c.condicionPago, c.porcentajeCuenta1)}</td>
+                  {!EN_PRUEBA && <td>{verCondicion(c.condicionPago, c.porcentajeCuenta1)}</td>}
                   {(variantes ?? []).filter((v) => v.activo).map((v) => <td key={v.id} className="num">{c.precios?.[v.id] !== undefined ? formatPesos(c.precios[v.id]!) : <span className="tenue">lista</span>}</td>)}
                 </tr>
               ))}
@@ -50,7 +51,7 @@ export function Clientes() {
           {data.map((c) => (
             <button key={c.id} className="fila" onClick={() => setEditando(c)}>
               {/* Todo a la izquierda: con la fecha a la derecha, el nombre quedaba en tres renglones en el iPhone. */}
-              <div><div className="principal">{c.nombre}</div><div className="chico tenue">{[c.ultimaVenta ? `Última compra ${verFecha(c.ultimaVenta)}` : 'Sin compras', LABEL_CONDICION[c.condicionPago], c.telefono].filter(Boolean).join(' · ')}</div></div>
+              <div><div className="principal">{c.nombre}</div><div className="chico tenue">{[c.ultimaVenta ? `Última compra ${verFecha(c.ultimaVenta)}` : 'Sin compras', !EN_PRUEBA && LABEL_CONDICION[c.condicionPago], c.telefono].filter(Boolean).join(' · ')}</div></div>
               <ChevronRight size={18} aria-hidden className="tenue" />
             </button>
           ))}
@@ -117,10 +118,11 @@ function FichaCliente({ inicial, onCerrar }: { inicial: Partial<Cliente>; onCerr
       </Campo>
       <Campo etiqueta="Observaciones"><textarea className="entrada" value={c.notas ?? ''} disabled={!editable} onChange={(e) => setC({ ...c, notas: e.target.value })} /></Campo>
 
-      <Campo etiqueta="Condición de pago">
+      {/* La condición de pago queda oculta durante la prueba (prueba.ts); lo guardado no se toca. */}
+      {!EN_PRUEBA && <Campo etiqueta="Condición de pago">
         <Opciones<Condicion> columnas valor={c.condicionPago} onChange={(v) => editable && setC({ ...c, condicionPago: v })} opciones={CONDICIONES.map((v) => ({ valor: v, titulo: LABEL_CONDICION[v] }))} />
-      </Campo>
-      {c.condicionPago === 'mixta' && (
+      </Campo>}
+      {!EN_PRUEBA && c.condicionPago === 'mixta' && (
         <Campo etiqueta="Porcentaje a Cuenta 1" ayuda={`El resto (${100 - (c.porcentajeCuenta1 ?? 0)}%) va a Cuenta 2.`}>
           <Entrada inputMode="numeric" unidad="%" disabled={!editable} value={c.porcentajeCuenta1 ?? ''} onChange={(e) => setC({ ...c, porcentajeCuenta1: Number(e.target.value.replace(/\D/g, '').slice(0, 2)) || null })} />
         </Campo>
@@ -128,7 +130,7 @@ function FichaCliente({ inicial, onCerrar }: { inicial: Partial<Cliente>; onCerr
       {puede('ventas', 1) && (nuevo || det) && (
         <div className="hoja relleno" style={{ display: 'grid', gap: 12 }}>
           <b>Precio acordado por maple</b>
-          <p className="chico tenue">La orden de venta lo trae solo. Vacío = se le cobra el de lista. Sin IVA.</p>
+          <p className="chico tenue">{EN_PRUEBA ? 'Se usa solo al cargar el camión.' : 'La orden de venta lo trae solo.'} Vacío = se le cobra el de lista. Sin IVA.</p>
           <div className="precios-cliente">
             {(lista ?? []).filter((v) => v.activo).map((v) => (
               <Campo key={v.id} etiqueta={v.codigo} ayuda={v.precioMaple ? `Lista ${formatPesos(v.precioMaple)}` : 'Sin precio de lista'}>

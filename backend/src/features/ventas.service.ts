@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { calcularVenta, type MovimientoDineroInput, type PedidoInput, type VentaInput } from '@moldeados/shared';
+import { calcularVenta, PALET_DEFAULT, type MovimientoDineroInput, type PedidoInput, type VentaInput } from '@moldeados/shared';
 import { armarPalet } from './produccion.service.js';
 import { auditar } from '../lib/auditoria.js';
 import { ConflictError, NotFoundError, ValidationError } from '../lib/errors.js';
@@ -234,13 +234,17 @@ export async function despachadoDelPedido(q: Knex | Knex.Transaction, pedidoId: 
   return new Map(filas.map((f: { variante_id: string; paquetes: number }) => [f.variante_id, f.paquetes]));
 }
 
-/** Un pedido se da por entregado solo cuando se despachó todo lo pedido; si se anula un despacho, se reabre. */
+/**
+ * Un pedido queda entregado cuando su camión se cerró (completo o "con menos pallets": lo que faltó no queda
+ * pendiente) o, en los pedidos viejos, cuando se despachó todo. Si se anula esa venta, se reabre.
+ */
 export async function actualizarEstadoPedido(trx: Knex.Transaction, pedidoId: string): Promise<void> {
   const p = await trx('pedidos').where({ id: pedidoId }).first('estado');
   if (!p || p.estado === 'cancelado') return;
+  const cargado = await trx('ordenes').where({ pedido_id: pedidoId, estado: 'cerrada' }).first('id');
   const items = await trx('pedido_items').where({ pedido_id: pedidoId }).select('variante_id', 'paquetes');
   const hecho = await despachadoDelPedido(trx, pedidoId);
-  const completo = items.every((i) => (hecho.get(i.variante_id) ?? 0) >= i.paquetes);
+  const completo = !!cargado || items.every((i) => (hecho.get(i.variante_id) ?? 0) >= i.paquetes);
   const estado = completo ? 'entregado' : 'abierto';
   if (estado !== p.estado) await trx('pedidos').where({ id: pedidoId }).update({ estado, updated_at: trx.fn.now() });
 }
@@ -249,12 +253,14 @@ export async function guardarPedido(db: Knex, usuarioId: string, i: PedidoInput,
   return db.transaction(async (trx) => {
     if (!(await trx('clientes').where({ id: i.clienteId }).whereNull('deleted_at').first('id'))) throw new NotFoundError('No encontramos ese cliente');
     const variantes = await trx('variantes').whereIn('id', i.items.map((x) => x.varianteId)).whereNull('deleted_at').count<{ c: number }>('id as c').first();
-    if (Number(variantes?.c) !== i.items.length) throw new ValidationError('Hay un maple que no existe');
+    if (Number(variantes?.c) !== new Set(i.items.map((x) => x.varianteId)).size) throw new ValidationError('Hay un maple que no existe');
     let pedido: { id: string; numero: number };
     if (id) {
       const antes = await trx('pedidos').where({ id }).forUpdate().first('id', 'numero', 'estado');
       if (!antes) throw new NotFoundError('No encontramos ese pedido');
       if (antes.estado === 'cancelado') throw new ConflictError('Ese pedido está cancelado');
+      if (antes.estado === 'entregado') throw new ConflictError('Ese pedido ya se entregó');
+      if (await trx('ordenes').where({ pedido_id: id, estado: 'abierta' }).first('id')) throw new ConflictError('Se está cargando el camión de este pedido: cerrá la carga antes de cambiarlo.');
       await trx('pedidos').where({ id }).update({ cliente_id: i.clienteId, fecha_entrega: i.fechaEntrega, vehiculo: i.vehiculo, notas: i.notas, updated_at: trx.fn.now() });
       await trx('pedido_items').where({ pedido_id: id }).delete();
       pedido = { id: antes.id, numero: antes.numero };
@@ -262,7 +268,8 @@ export async function guardarPedido(db: Knex, usuarioId: string, i: PedidoInput,
       const [nuevo] = await trx('pedidos').insert({ cliente_id: i.clienteId, fecha_entrega: i.fechaEntrega, vehiculo: i.vehiculo, notas: i.notas, usuario_id: usuarioId }).returning(['id', 'numero']);
       pedido = nuevo!;
     }
-    await trx('pedido_items').insert(i.items.map((x) => ({ pedido_id: pedido.id, variante_id: x.varianteId, paquetes: x.paquetes })));
+    const porCamada = PALET_DEFAULT.ancho * PALET_DEFAULT.largo;
+    await trx('pedido_items').insert(i.items.map((x) => ({ pedido_id: pedido.id, variante_id: x.varianteId, alto: x.alto, pallets: x.pallets, paquetes: x.pallets * porCamada * x.alto })));
     await actualizarEstadoPedido(trx, pedido.id);
     await auditar(trx, { usuarioId, accion: id ? 'editar' : 'crear', entidad: 'pedido', entidadId: pedido.id, despues: i });
     return pedido;

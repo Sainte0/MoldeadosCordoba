@@ -9,6 +9,7 @@ import { useChoferes, useClientes, useEmpresa, useVariantes } from '../datos';
 import { Muestra } from '../MapleVista';
 import { Aviso, Cabecera, Campo, Cargando, Confirmar, Dialogo, Entrada, Opciones, Volver, Vacio } from '../ui';
 import { useStockPallets } from './Plastificar';
+import { EN_PRUEBA } from '../prueba';
 
 // Orden de venta (pedido N° 01, punto 3): el gerente la emite desde la compu, queda abierta en la pantalla de carga,
 // el mulero escanea cada pallet con la pistola y con el último se cierra sola, se registra la venta y se imprime.
@@ -16,7 +17,7 @@ import { useStockPallets } from './Plastificar';
 interface OrdenFila { id: string; numero: number; fecha: string; estado: string; condicionPago: Condicion; cliente: string; chofer: string | null; patente: string | null; pedidos: number; cargados: number; detalle: string }
 interface Orden {
   id: string; numero: number; fecha: string; estado: 'abierta' | 'cerrada' | 'cancelada'; condicionPago: Condicion; porcentajeCuenta1: number | null; notas: string | null; motivo: string | null;
-  creadaAt: string; cerradaAt: string | null; pedidoNumero: number | null; clienteId: string; cliente: string; cuit: string | null; chofer: string | null; dni: string | null; patente: string | null; vehiculo: Vehiculo | null;
+  creadaAt: string; cerradaAt: string | null; cerradaPor: string | null; pedidoNumero: number | null; clienteId: string; cliente: string; cuit: string | null; chofer: string | null; dni: string | null; patente: string | null; vehiculo: Vehiculo | null;
   items: { id: string; varianteId: string; codigo: string; nombre: string; colorHex: string | null; maplesPorPaquete: number; alto: number; cantidad: number; precioMaple: number; cargados: number }[];
   palets: { id: string; numero: number; codigo: string; alto: number; paquetes: number; maplesPorPaquete: number; itemId: string; escaneadoAt: string }[];
   ventas: { id: string; numero: number; cuenta1: boolean; total: number; anuladoAt: string | null }[];
@@ -327,6 +328,9 @@ export function NuevaOrden() {
 
 // ---------- Pantalla de carga ----------
 
+/** Por qué se cierra con menos pallets (pedido del cliente): se elige, no se escribe. */
+const MOTIVOS_MENOS = ['No entraron en el camión', 'Error en el pedido'];
+
 let audio: AudioContext | null = null;
 /** OK: un pitido agudo corto. Error: dos graves. Sin archivos de sonido. */
 function sonar(ok: boolean) {
@@ -375,8 +379,8 @@ export function OrdenCarga() {
     try {
       const r = await api<{ palet: string; codigo: string; alto: number; completa: boolean }>(`/ordenes/${o.id}/escanear`, { method: 'POST', body: { codigo: c } });
       sonar(true);
-      setResultado({ ok: true, texto: r.completa ? `Pallet ${r.palet} OK. Orden completa: se cerró y se imprime.` : `Pallet ${r.palet} OK · ${r.codigo} de ${r.alto}` });
-      if (r.completa) setImprimir(true);
+      setResultado({ ok: true, texto: r.completa ? (EN_PRUEBA ? `Pallet ${r.palet} OK. Último pallet: pedido entregado.` : `Pallet ${r.palet} OK. Orden completa: se cerró y se imprime.`) : `Pallet ${r.palet} OK · ${r.codigo} de ${r.alto}` });
+      if (r.completa && !EN_PRUEBA) setImprimir(true);
     } catch (er) {
       sonar(false);
       setResultado({ ok: false, texto: er instanceof Error ? er.message : 'No se pudo leer' });
@@ -388,7 +392,7 @@ export function OrdenCarga() {
     setErr(null);
     try {
       await api(`/ordenes/${o.id}/${dialogo === 'cerrar' ? 'cerrar' : 'cancelar'}`, { method: 'POST', body: { motivo: motivo.trim() || undefined } });
-      if (dialogo === 'cerrar') setImprimir(true);
+      if (dialogo === 'cerrar' && !EN_PRUEBA) setImprimir(true);
       setDialogo(null); setMotivo('');
       await qc.invalidateQueries();
     } catch (er) { setErr(er instanceof Error ? er.message : 'No se pudo'); }
@@ -399,24 +403,32 @@ export function OrdenCarga() {
   return (
     <div className="ancho carga" style={{ display: 'grid', gap: 18 }}>
       <div className="no-imprimir" style={{ display: 'grid', gap: 18 }}>
-        <Volver a="/ordenes" texto="Órdenes" />
-        <Cabecera titulo={`${o.cliente}`} dato bajada={`Orden ${nroTicket(o.numero)} · ${o.chofer ? `${o.chofer}${o.patente ? ` (${o.patente})` : ''}` : 'sin chofer'}${puede('ventas') ? ` · ${verCondicion(o.condicionPago, o.porcentajeCuenta1)}` : ''}`}>
+        {EN_PRUEBA && o.pedidoNumero ? <Volver a={`/pedidos/${o.pedidoNumero}`} texto="Pedido" /> : <Volver a="/ordenes" texto="Órdenes" />}
+        {/* Prueba: sin chofer, sin condición de pago y sin imprimir (el remito se hace a mano). */}
+        <Cabecera titulo={EN_PRUEBA ? `Cargar camión · ${o.cliente}` : `${o.cliente}`} dato bajada={EN_PRUEBA ? (o.pedidoNumero ? `Pedido ${nroTicket(o.pedidoNumero)}` : `Orden ${nroTicket(o.numero)}`) : `Orden ${nroTicket(o.numero)} · ${o.chofer ? `${o.chofer}${o.patente ? ` (${o.patente})` : ''}` : 'sin chofer'}${puede('ventas') ? ` · ${verCondicion(o.condicionPago, o.porcentajeCuenta1)}` : ''}`}>
           <div className="acciones-titulo">
-            {o.estado === 'cerrada' && <button className="boton primario" onClick={() => window.print()}><Printer size={18} aria-hidden /> Imprimir orden</button>}
+            {!EN_PRUEBA && o.estado === 'cerrada' && <button className="boton primario" onClick={() => window.print()}><Printer size={18} aria-hidden /> Imprimir orden</button>}
           </div>
         </Cabecera>
 
-        {o.pedidoNumero && <p className="chico tenue">Sale del <Link to={`/pedidos/${o.pedidoNumero}`}>pedido {nroTicket(o.pedidoNumero)}</Link>.</p>}
-        {o.estado !== 'abierta' && <Aviso ok={o.estado === 'cerrada'}>{o.estado === 'cerrada' ? `Cerrada ${o.cerradaAt ? verMomento(o.cerradaAt) : ''}: ${cargados} de ${pedidos} pallets.` : 'Orden cancelada.'}{o.motivo ? ` ${o.motivo}.` : ''}</Aviso>}
+        {!EN_PRUEBA && o.pedidoNumero && <p className="chico tenue">Sale del <Link to={`/pedidos/${o.pedidoNumero}`}>pedido {nroTicket(o.pedidoNumero)}</Link>.</p>}
+        {o.estado !== 'abierta' && <div className={`aviso ${o.estado === 'cerrada' ? (cargados >= pedidos ? 'ok' : 'alerta') : ''}`} role="status">{o.estado === 'cerrada' ? `${EN_PRUEBA ? 'Entregado' : 'Cerrada'}${o.cerradaAt ? ` ${verMomento(o.cerradaAt)}` : ''}: ${cargados} de ${pedidos} pallets.` : EN_PRUEBA ? 'Carga cancelada.' : 'Orden cancelada.'}{o.motivo && cargados < pedidos ? ` Motivo: ${o.motivo.replace(/\.$/, '')}.` : ''}{o.cerradaPor ? ` Cerró ${o.cerradaPor}.` : ''}</div>}
 
-        <div className="contadores">
+        {/* Cuántos van, en grande: se lee desde el camión. */}
+        <div className={`carga-total${cargados >= pedidos ? ' completo' : ''}`} role="status" aria-live="polite">
+          <span className="carga-cifra">{cargados} <small>de {pedidos}</small></span>
+          <span>pallets cargados</span>
+        </div>
+
+        {/* Con un solo maple el total de arriba ya lo dice: el renglón aparece cuando hay más de uno. */}
+        {o.items.length > 1 && <div className="contadores">
           {o.items.map((i) => (
             <div key={i.id} className={`renglon-carga${i.cargados >= i.cantidad ? ' completo' : ''}`}>
               <div className="con-muestra"><Muestra color={i.colorHex} grande /> <b>{i.codigo} de {i.alto}</b></div>
               <div className="carga-cifra">{i.cargados} <small>de {i.cantidad}</small></div>
             </div>
           ))}
-        </div>
+        </div>}
 
         {abierta && (
           <form onSubmit={escanear} className="hoja relleno escaneo">
@@ -437,19 +449,20 @@ export function OrdenCarga() {
             ))}
           </section>
         )}
-        {/* Lo del gerente, al pie y lejos del campo de la pistola: cerrar corta o cancelar (el mulero no lo ve). */}
-        {abierta && puede('ventas', 3) && (
+        {/* Al pie y lejos del campo de la pistola. Cerrar con menos: quien carga (la encargada). Cancelar entero: solo el
+            gerente o el dueño, y en la prueba se hace desde el pedido ("Cancelar pedido"). */}
+        {abierta && (puede('carga', 2) || puede('ventas', 3)) && (
           <section className="hoja relleno" style={{ display: 'grid', gap: 10 }}>
-            <h3>Si el camión no se lleva todo</h3>
-            <p className="chico tenue">Solo el gerente. Cerrar registra la venta por lo cargado ({cargados} de {pedidos}) e imprime la orden.</p>
+            <h3>¿Entraron menos en el camión?</h3>
+            <p className="chico tenue">{cargados ? `Cerrá con los ${cargados} que se cargaron: solo esos salen del stock y los que faltan no quedan pendientes.` : 'Escaneá al menos un pallet para poder cerrar con menos.'}</p>
             <div className="acciones" style={{ justifyContent: 'flex-start' }}>
-              <button className="boton secundario" onClick={() => setDialogo('cerrar')} disabled={!cargados}>Cerrar con lo cargado</button>
-              <button className="boton fantasma" onClick={() => setDialogo('cancelar')}><Ban size={18} aria-hidden /> Cancelar orden</button>
+              <button className="boton secundario grande" onClick={() => { setMotivo(''); setDialogo('cerrar'); }} disabled={!cargados}>Cerrar con menos pallets</button>
+              {!EN_PRUEBA && puede('ventas', 3) && <button className="boton fantasma" onClick={() => setDialogo('cancelar')}><Ban size={18} aria-hidden /> Cancelar orden</button>}
             </div>
           </section>
         )}
-        {/* La plata y el remito, para quien ve ventas (el mulero no). */}
-        {o.ventas.length > 0 && puede('ventas') && (
+        {/* La plata y el remito, para quien ve ventas (el mulero no). En la prueba no hay plata ni remito. */}
+        {!EN_PRUEBA && o.ventas.length > 0 && puede('ventas') && (
           <section className="hoja">
             <div className="fila"><h3>Venta registrada</h3></div>
             {o.ventas.map((v) => (
@@ -462,13 +475,23 @@ export function OrdenCarga() {
         )}
       </div>
 
-      {o.estado === 'cerrada' && <ImpresionOrden o={o} />}
+      {!EN_PRUEBA && o.estado === 'cerrada' && <ImpresionOrden o={o} />}
 
-      {dialogo && (
-        <Confirmar titulo={dialogo === 'cerrar' ? `¿Cerrar con ${cargados} de ${pedidos} pallets?` : '¿Cancelar la orden?'} texto={dialogo === 'cerrar' ? 'Sí, cerrar e imprimir' : 'Sí, cancelar orden'} peligro={dialogo === 'cancelar'}
-          onSi={async () => { if (dialogo === 'cancelar' && motivo.trim().length < 3) throw new Error('Escribí el motivo'); await accion(); }} onNo={() => setDialogo(null)}>
-          <p className="tenue">{dialogo === 'cerrar' ? 'Se descuentan del stock los pallets cargados, se registra la venta por lo cargado y se imprime la orden por duplicado.' : 'El camión no se lleva nada. Si había pallets escaneados, vuelven al stock.'}</p>
-          <Campo etiqueta="Motivo"><Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={dialogo === 'cerrar' ? 'Ej.: no entraron en el camión' : 'Ej.: no vino el camión'} autoFocus /></Campo>
+      {dialogo === 'cerrar' && (
+        <Confirmar titulo={`¿Cerrar el pedido con ${cargados} de ${pedidos} pallets?`} texto={EN_PRUEBA ? 'Sí, cerrar' : 'Sí, cerrar e imprimir'}
+          onSi={async () => { if (!motivo) throw new Error('Elegí el motivo'); await accion(); }} onNo={() => setDialogo(null)}>
+          <p className="tenue">Salen del stock solo {cargados === 1 ? 'el pallet cargado' : `los ${cargados} pallets cargados`}. {pedidos - cargados === 1 ? 'El que falta no queda pendiente: no se entregó.' : `Los ${pedidos - cargados} que faltan no quedan pendientes: no se entregaron.`}</p>
+          <Campo etiqueta="Motivo">
+            <Opciones valor={motivo || null} onChange={setMotivo} opciones={MOTIVOS_MENOS.map((m) => ({ valor: m, titulo: m }))} />
+          </Campo>
+          <Aviso>{err}</Aviso>
+        </Confirmar>
+      )}
+      {dialogo === 'cancelar' && (
+        <Confirmar titulo="¿Cancelar la orden?" texto="Sí, cancelar orden" peligro
+          onSi={async () => { if (motivo.trim().length < 3) throw new Error('Escribí el motivo'); await accion(); }} onNo={() => setDialogo(null)}>
+          <p className="tenue">El camión no se lleva nada. Si había pallets escaneados, vuelven al stock.</p>
+          <Campo etiqueta="Motivo"><Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: no vino el camión" autoFocus /></Campo>
           <Aviso>{err}</Aviso>
         </Confirmar>
       )}

@@ -35,7 +35,7 @@ export function Inicio() {
   // Materia prima, la entrada de cartón y la compra de insumos (se anotan tocando la materia prima).
   // En el iPhone las dos primeras tareas ya están en la barra de abajo: sus chips quedan solo para iPad y compu.
   const enBarra = otras.slice(0, 2).map((t) => t.a);
-  const yaEnHoy: string[] = ['/plastificar', '/ordenes', '/ordenes/nueva', ...(materias && puede('compras', 2) ? ['/pesaje', '/compras/nueva'] : [])];
+  const yaEnHoy: string[] = ['/plastificar', '/ordenes', '/ordenes/nueva', '/pedidos', ...(materias && puede('compras', 2) ? ['/pesaje', '/compras/nueva'] : [])];
   const chips = otras.filter((t) => !yaEnHoy.includes(t.a));
   return (
     <div className="ancho" style={{ display: 'grid', gap: 20 }}>

@@ -359,8 +359,13 @@ export const pedidoSchema = z.object({
   fechaEntrega: fecha.nullable().default(null),
   vehiculo: z.enum(VEHICULOS).nullable().default(null),
   notas: opcional(1000),
-  items: z.array(z.object({ varianteId: z.string().uuid(), paquetes: z.number().int().min(1, 'La cantidad tiene que ser mayor a cero') })).min(1, 'Agregá al menos un maple al pedido')
-    .refine((r) => new Set(r.map((i) => i.varianteId)).size === r.length, 'Hay un maple repetido en el pedido'),
+  // Pedido de prueba (dic. 2026): cada renglón es maple + alto + cuántos pallets, como se carga el camión.
+  items: z.array(z.object({
+    varianteId: z.string().uuid('Elegí el maple'),
+    alto: z.number().int().refine((v) => (ALTOS_PALET as readonly number[]).includes(v), 'Elegí el alto'),
+    pallets: z.number().int().min(1, 'Ingresá cuántos pallets').max(500),
+  })).min(1, 'Agregá al menos un maple al pedido').max(20)
+    .refine((r) => new Set(r.map((i) => `${i.varianteId}:${i.alto}`)).size === r.length, 'Hay un maple con el mismo alto dos veces: sumalo en un solo renglón'),
 });
 
 export type PedidoInput = z.infer<typeof pedidoSchema>;

@@ -12,7 +12,7 @@ import { Aviso, Buscador, Cabecera, Campo, Confirmar, Dialogo, Entrada } from '.
 interface Procedimiento { id: string; titulo: string; resumen: string | null; pasos: string; actualizado: string }
 type Imprimir = { guias: Guia[]; procedimientos: Procedimiento[]; titulo: string } | null;
 
-const AREAS = ['Primeros pasos', 'Planta', 'Ventas', 'Compras', 'Plata', 'Tablero', 'Ajustes'] as const;
+const AREAS = ['Primeros pasos', 'Planta', 'Ventas', 'Pedidos', 'Compras', 'Plata', 'Tablero', 'Ajustes'] as const;
 const pasosDe = (p: Procedimiento) => p.pasos.split('\n').map((s) => s.trim()).filter(Boolean);
 
 /** Centro de ayuda: guías del sistema y procedimientos de la planta, con buscador y descarga en PDF. */

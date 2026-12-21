@@ -134,7 +134,7 @@ describe('despacho y cuentas (moldeados_test)', () => {
   });
 
   it('pedido: los despachos ligados lo cierran al completarlo y anularlos lo reabre', async () => {
-    const p = await guardarPedido(db, u, pedidoSchema.parse({ clienteId: cliente, items: [{ varianteId: variante, paquetes: 72 }] }));
+    const p = await guardarPedido(db, u, pedidoSchema.parse({ clienteId: cliente, items: [{ varianteId: variante, alto: 6, pallets: 2 }] })); // 2 pallets de 6 = 72 paquetes
     expect((await stockMaples(db))[0].comprometido).toBe(72);
     await venta(cliente, [palet1], { pedidoId: p.id });
     expect((await db('pedidos').where({ id: p.id }).first()).estado).toBe('abierto');

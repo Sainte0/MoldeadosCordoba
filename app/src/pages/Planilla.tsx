@@ -7,6 +7,7 @@ import { api, hoy, nroTicket, useSesion, verFecha, verMomento } from '../api';
 import { Muestra } from '../MapleVista';
 import { QueEs, Vacio } from '../ui';
 import { porMaple, type StockPallet } from './Plastificar';
+import { EN_PRUEBA } from '../prueba';
 
 // Hoy (el inicio): todo lo del día en una pantalla. Las órdenes para cargar, lo que hay en la fábrica por tipo y alto,
 // los pallets que salieron de la plastificadora y lo vendido. Lo que entra de materia prima está en su bloque (Inicio).
@@ -19,6 +20,7 @@ interface Dia {
   stock: StockPallet[];
   cobrado: number;
 }
+interface PedidoAbierto { id: string; numero: number; cliente: string; resumen: string; pallets: number | null; cargados: number; cargando: boolean }
 interface OrdenAbierta { id: string; numero: number; cliente: string; detalle: string; pedidos: number; cargados: number; chofer: string | null }
 
 const hora = (iso: string) => new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(iso));
@@ -30,7 +32,9 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
   const { puede } = useSesion();
   const { data: dia } = useQuery({ queryKey: ['planilla', fecha], queryFn: () => api<Dia>(`/planilla?fecha=${fecha}`), refetchInterval: 30_000 });
   const verOrdenes = puede('ventas') || puede('carga');
-  const { data: ordenes } = useQuery({ queryKey: ['ordenes', 'abierta'], queryFn: () => api<OrdenAbierta[]>('/ordenes?estado=abierta'), enabled: verOrdenes, refetchInterval: 15_000 });
+  const { data: ordenes } = useQuery({ queryKey: ['ordenes', 'abierta'], queryFn: () => api<OrdenAbierta[]>('/ordenes?estado=abierta'), enabled: verOrdenes && !EN_PRUEBA, refetchInterval: 15_000 });
+  // Período de prueba: lo que espera camión son los pedidos (se cargan desde el pedido, sin orden de venta).
+  const { data: pedidos } = useQuery({ queryKey: ['pedidos', 'abierto', ''], queryFn: () => api<PedidoAbierto[]>('/pedidos?estado=abierto&q='), enabled: verOrdenes && EN_PRUEBA, refetchInterval: 15_000 });
   if (!dia) return null;
   const vendido = dia.ventas.reduce((a, v) => a + v.total, 0);
   // Una orden Mixta son dos ventas con los mismos pallets: se cuentan una vez.
@@ -38,7 +42,8 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
   const esHoy = fecha === hoy();
   const abiertas = ordenes ?? [];
   // Los botones grandes, en el orden de su puesto (el primero, en azul).
-  const grandes = tareasDe(puede).filter((t) => ['/plastificar', '/ordenes', '/ordenes/nueva'].includes(t.a));
+  const grandes = tareasDe(puede).filter((t) => ['/plastificar', '/ordenes', '/ordenes/nueva', ...(EN_PRUEBA ? ['/pedidos'] : [])].includes(t.a));
+  const porEntregar = pedidos ?? [];
   return (
     <div className="planilla" style={{ display: 'grid', gap: 16 }}>
       {/* Lo que hace cada uno (pedido 01): pallet que sale de la plastificadora, camión para cargar, orden de venta. */}
@@ -47,21 +52,33 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
           {grandes.map((t) => (
             <Link key={t.a} to={t.a === '/ordenes' && abiertas.length === 1 ? `/ordenes/${abiertas[0]!.numero}` : t.a} className="acceso-grande">
               <t.icono size={30} aria-hidden /><b>{t.titulo}</b>
-              <small>{t.a === '/ordenes' ? (abiertas.length ? `${abiertas.length === 1 ? '1 orden para cargar' : `${abiertas.length} órdenes para cargar`}` : 'No hay órdenes para cargar') : t.a === '/plastificar' ? 'Tamaño, color, alto y listo' : 'Cliente, chofer y qué se lleva'}</small>
+              <small>{t.a === '/pedidos' ? (porEntregar.length ? `${porEntregar.length === 1 ? '1 pedido' : `${porEntregar.length} pedidos`} por entregar` : 'No hay pedidos por entregar') : t.a === '/ordenes' ? (abiertas.length ? `${abiertas.length === 1 ? '1 orden para cargar' : `${abiertas.length} órdenes para cargar`}` : 'No hay órdenes para cargar') : t.a === '/plastificar' ? 'Tamaño, color, alto y listo' : 'Cliente, chofer y qué se lleva'}</small>
             </Link>
           ))}
         </nav>
       )}
       {/* Plata del día, solo para quien la ve. Los pallets no van en tarjetas: ya están abajo, en su bloque y en la tabla
           (antes "Pallets de hoy" y "En la fábrica" se repetían arriba y abajo). */}
-      {(puede('ventas') || puede('cuentas')) && (
+      {((!EN_PRUEBA && puede('ventas')) || puede('cuentas')) && (
         <div className="cifras resumen-dia">
-          {puede('ventas') && <Tarjeta a={`/ventas?desde=${fecha}&hasta=${fecha}`} titulo="Vendido" numero={formatPesos(vendido)} detalle={`${pallets(salieron)} salieron`} />}
+          {!EN_PRUEBA && puede('ventas') && <Tarjeta a={`/ventas?desde=${fecha}&hasta=${fecha}`} titulo="Vendido" numero={formatPesos(vendido)} detalle={`${pallets(salieron)} salieron`} />}
           {puede('cuentas') && <Tarjeta a="/cuentas" titulo="Cobrado" numero={formatPesos(dia.cobrado)} detalle="lo que entró de plata" />}
         </div>
       )}
 
-      {verOrdenes && abiertas.length > 0 && (
+      {EN_PRUEBA && verOrdenes && porEntregar.length > 0 && (
+        <section className="hoja">
+          <div className="fila"><h3 className="con-que-es">Pedidos por entregar<QueEs titulo="Pedidos por entregar" guias={['carga', 'pedidos']} texto="Lo que encargaron los clientes y todavía no se cargó. Cuando llega el camión, tocá el pedido y después Cargar camión: escaneá cada pallet al subirlo; con el último queda entregado." /></h3></div>
+          {porEntregar.map((p) => (
+            <Link key={p.id} to={`/pedidos/${p.numero}`} className="fila">
+              <span><span className="principal">{p.cliente}</span><br /><span className="chico tenue">{p.resumen}</span></span>
+              <span className="cifra">{p.cargando ? `${p.cargados} de ${p.pallets}` : p.pallets ? `${p.pallets} pallets` : ''}</span>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {!EN_PRUEBA && verOrdenes && abiertas.length > 0 && (
         <section className="hoja">
           <div className="fila"><h3 className="con-que-es">Para cargar<QueEs titulo="Para cargar" guias={['carga', 'orden']} texto="Las órdenes de venta que esperan su camión. Tocá una para abrir la pantalla de carga y escanear cada pallet al subirlo; con el último, la orden se cierra sola y queda la venta." /></h3></div>
           {(ordenes ?? []).map((o) => (
@@ -94,10 +111,10 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
 
       {puede('ventas') && dia.ventas.length > 0 && (
         <section className="hoja">
-          <div className="fila"><h3 className="con-que-es">Lo que se vendió<QueEs titulo="Lo que se vendió" guias={['orden', 'cuenta2']} texto="Las ventas del día. Se registran solas cuando se carga el último pallet de una orden de venta." /></h3></div>
+          <div className="fila"><h3 className="con-que-es">Lo que se vendió<QueEs titulo="Lo que se vendió" guias={['orden', 'cuenta2']} texto="Las ventas del día. Se registran solas cuando se carga el último pallet del camión." /></h3></div>
           {dia.ventas.map((v) => (
             <Link key={v.id} to={`/ventas/${v.numero}`} className="fila">
-              <span><span className="principal">{v.cliente}</span><br /><span className="chico tenue">{v.cuenta1 ? 'Cuenta 1' : 'Cuenta 2'} · {v.codigos ?? ''} · {v.maples.toLocaleString('es-AR')} maples</span></span>
+              <span><span className="principal">{v.cliente}</span><br /><span className="chico tenue">{EN_PRUEBA ? '' : `${v.cuenta1 ? 'Cuenta 1' : 'Cuenta 2'} · `}{v.codigos ?? ''} · {v.maples.toLocaleString('es-AR')} maples</span></span>
               <span className="cifra">{formatPesos(v.total)}</span>
             </Link>
           ))}

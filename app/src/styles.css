@@ -202,6 +202,7 @@ button.fila:last-child { border-bottom: 0; }
 
 .aviso { padding: 12px 16px; border-radius: var(--radio-s); background: var(--peligro-claro); color: var(--peligro); font-weight: 500; }
 .aviso.ok { background: var(--ok-claro); color: var(--ok); }
+.aviso.alerta { background: var(--alerta-claro); color: var(--alerta); }
 .vacio { padding: 40px 20px; text-align: center; display: grid; gap: 12px; justify-items: center; color: var(--tinta-2); }
 
 .rejilla { display: grid; gap: 16px; }
@@ -813,6 +814,7 @@ a.fila:active, button.fila:active { background: #ececf0; }
    Planta naranja, Ventas el azul de la marca, Compras cartón, Plata verde, Tablero índigo, Ajustes gris.
    Tiñe botones, pestaña activa, links, la barra de abajo y el ícono del título. Tonos con contraste AA sobre blanco. */
 [data-area='Planta'] { --accion: #c2560a; --accion-hover: #a34607; --accion-suave: #fcefe4; }
+[data-area='Pedidos'] { --accion: #0b7285; --accion-hover: #095c6b; --accion-suave: #e3f2f5; }
 [data-area='Compras'] { --accion: #8b5e2e; --accion-hover: #724b23; --accion-suave: #f4ece2; }
 [data-area='Plata'] { --accion: #1d7a45; --accion-hover: #166339; --accion-suave: #e5f3ea; }
 [data-area='Tablero'] { --accion: #4f46c8; --accion-hover: #3f37a8; --accion-suave: #ecebfa; }
@@ -823,6 +825,7 @@ a.fila:active, button.fila:active { background: #ececf0; }
 /* Menú lateral: cada sección con su ícono de color; la activa, llena con su color. */
 .nav-link[data-area='Planta'] { --accion: #c2560a; }
 .nav-link[data-area='Ventas'] { --accion: #004fbc; }
+.nav-link[data-area='Pedidos'] { --accion: #0b7285; }
 .nav-link[data-area='Compras'] { --accion: #8b5e2e; }
 .nav-link[data-area='Plata'] { --accion: #1d7a45; }
 .nav-link[data-area='Tablero'] { --accion: #4f46c8; }
@@ -1062,3 +1065,10 @@ a.fila:not(:has(.lucide-chevron-right)):not(.mostrar-mas), button.fila:not(:disa
 .barra-solo-der { display: flex; align-items: center; gap: 8px; color: var(--tinta-2); font-weight: 600; }
 @media (max-width: 760px) { .barra-solo .marca small { display: none; } }
 @media print { .barra-solo { display: none; } }
+
+/* Carga del camión: el total en grande ("8 de 20"), que se lea desde el camión. */
+.carga-total { background: var(--superficie); border-radius: 18px; padding: 18px 22px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; font-weight: 600; color: var(--tinta-2); }
+.carga-total .carga-cifra { font-size: clamp(3.6rem, 12vw, 6rem); color: var(--tinta); }
+.carga-total .carga-cifra small { font-size: 0.4em; }
+.carga-total.completo { background: var(--ok-claro); }
+.carga-total.completo .carga-cifra { color: var(--ok); }
