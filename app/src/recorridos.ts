@@ -38,12 +38,12 @@ export const RECORRIDOS: Record<string, PasoRecorrido[]> = {
   ],
   pesaje: [
     { ruta: '/pesaje', en: '.paso-cuerpo .opciones, .paso-cuerpo .tenue', texto: 'Elegí el proveedor del camión que está en la báscula. Tocándolo pasa solo al paso siguiente.' },
-    { en: '[data-guia="nuevo"]', texto: 'Si es la primera vez que viene, "Es un proveedor nuevo": con el nombre alcanza. Se guarda recién al terminar la carga.' },
+    { en: '[data-guia="nuevo"]', texto: 'Si es la primera vez que viene, tocá "Nuevo" (arriba, al lado del buscador): con el nombre alcanza. Se guarda recién al terminar la carga.' },
     { en: SIGUIENTE, texto: 'Después: bruto y tara del camión (el sistema calcula los kilos), precio por kilo, si va a Cuenta 1 o Cuenta 2, y se imprime el ticket.' },
   ],
   cobro: [
     { ruta: '/dinero/nuevo?tipo=cobro', en: '.paso-cuerpo .opciones', texto: 'Los clientes que deben están primero, en rojo con lo que deben; en verde los que están al día. Tocá el que pagó.' },
-    { en: '[data-guia="nuevo"]', texto: 'Si no está en la lista, cargalo con el nombre.' },
+    { en: '[data-guia="nuevo"]', texto: 'Si no está en la lista, tocá "Nuevo" (al lado del buscador) y cargalo con el nombre.' },
     { en: SIGUIENTE, texto: 'Después: cómo pagó (efectivo, transferencia, Mercado Pago, e-Cheq o cheque), cuánto, y guardar. Se descuenta de su saldo.' },
   ],
   gasto: [

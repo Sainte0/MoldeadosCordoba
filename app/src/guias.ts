@@ -87,7 +87,7 @@ const TODAS: Guia[] = [
     palabras: 'bascula balanza ticket bruto tara neto carton camion reciclador supermercado',
     pasos: [
       'Desde Inicio tocá "Entrada de cartón" (o en Compras, el botón "Entrada de cartón").',
-      'Elegí el proveedor. Si es nuevo, tocá "Es un proveedor nuevo", escribí el nombre y seguí.',
+      'Elegí el proveedor. Si es nuevo, tocá "Nuevo" (al lado del buscador), escribí el nombre y seguí.',
       'Anotá el peso bruto (camión cargado) y la tara (camión vacío). El sistema calcula el neto. Podés escribir 8.420 o 8420.',
       'Revisá el precio por kilo: viene el de la última compra a ese proveedor.',
       'Marcá si va a Cuenta 1 o a Cuenta 2, y el IVA si corresponde.',

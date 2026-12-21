@@ -32,25 +32,12 @@ export function ElegirCliente({ valor, onChange, conDeuda }: { valor: Cliente | 
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
-      <Buscador placeholder="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cliente" />
-      {isLoading || (conDeuda && !saldos) ? <Cargando /> : (
-        <Opciones
-          valor={valor?.id ?? null}
-          onChange={(id) => { const c = data?.find((x) => x.id === id); if (c) onChange(c); }}
-          opciones={(data ?? []).map((c) => ({ valor: c.id, titulo: c.nombre, detalle: conDeuda && debe(c.id) > 0 ? `Debe ${formatPesos(debe(c.id))}` : conDeuda && debe(c.id) < 0 ? `A favor ${formatPesos(-debe(c.id))}` : conDeuda ? undefined : c.ultimaVenta ? `Última compra: ${verFecha(c.ultimaVenta)}` : 'Cliente nuevo',
-            tono: conDeuda && debe(c.id) > 0 ? 'critico' as const : undefined }))}
-        />
-      )}
-      {data?.length === 0 && <p className="tenue">{q ? 'No hay clientes con ese nombre.' : 'Todavía no hay clientes cargados.'}</p>}
-      {valor && !valor.id && (
-        <div className="atencion-item" style={{ gridTemplateColumns: '1fr auto' }}>
-          <span><b>{valor.nombre}</b><br /><span className="chico tenue">Cliente nuevo: se guarda al terminar.</span></span>
-          <button type="button" className="boton fantasma" onClick={() => setNuevo(valor.nombre)}>Cambiar</button>
-        </div>
-      )}
-      {puede('ventas', 2) && (nuevo === null ? (
-        <button type="button" data-guia="nuevo" className="boton secundario" onClick={() => setNuevo(q)}><Plus size={18} aria-hidden /> Es un cliente nuevo</button>
-      ) : (
+      {/* "Nuevo" al lado del buscador, a la vista: con muchos clientes, al pie de la lista quedaba escondido. */}
+      <div className="elegir-o-nuevo">
+        <div style={{ flex: 1, minWidth: 0 }}><Buscador placeholder="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cliente" /></div>
+        {puede('ventas', 2) && nuevo === null && <button type="button" data-guia="nuevo" className="boton secundario" onClick={() => setNuevo(q)}><Plus size={18} aria-hidden /> Nuevo</button>}
+      </div>
+      {puede('ventas', 2) && nuevo !== null && (
         <div className="hoja relleno" style={{ display: 'grid', gap: 12 }}>
           <b>Cliente nuevo</b>
           <Entrada autoFocus placeholder="Nombre o razón social" value={nuevo} onChange={(e) => setNuevo(e.target.value)}
@@ -62,7 +49,22 @@ export function ElegirCliente({ valor, onChange, conDeuda }: { valor: Cliente | 
             <button type="button" className="boton fantasma" onClick={() => setNuevo(null)}>Cancelar</button>
           </div>
         </div>
-      ))}
+      )}
+      {valor && !valor.id && (
+        <div className="atencion-item" style={{ gridTemplateColumns: '1fr auto' }}>
+          <span><b>{valor.nombre}</b><br /><span className="chico tenue">Cliente nuevo: se guarda al terminar.</span></span>
+          <button type="button" className="boton fantasma" onClick={() => setNuevo(valor.nombre)}>Cambiar</button>
+        </div>
+      )}
+      {isLoading || (conDeuda && !saldos) ? <Cargando /> : (
+        <Opciones
+          valor={valor?.id ?? null}
+          onChange={(id) => { const c = data?.find((x) => x.id === id); if (c) onChange(c); }}
+          opciones={(data ?? []).map((c) => ({ valor: c.id, titulo: c.nombre, detalle: conDeuda && debe(c.id) > 0 ? `Debe ${formatPesos(debe(c.id))}` : conDeuda && debe(c.id) < 0 ? `A favor ${formatPesos(-debe(c.id))}` : conDeuda ? undefined : c.ultimaVenta ? `Última compra: ${verFecha(c.ultimaVenta)}` : 'Cliente nuevo',
+            tono: conDeuda && debe(c.id) > 0 ? 'critico' as const : undefined }))}
+        />
+      )}
+      {data?.length === 0 && <p className="tenue">{q ? 'No hay clientes con ese nombre.' : 'Todavía no hay clientes cargados.'}</p>}
     </div>
   );
 }

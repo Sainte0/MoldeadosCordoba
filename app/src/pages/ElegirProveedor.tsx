@@ -27,24 +27,12 @@ export function ElegirProveedor({ tipo, valor, onChange }: { tipo?: TipoMp; valo
 
   return (
     <div className="paso-cuerpo" style={{ animation: 'none' }}>
-      <Buscador placeholder="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar proveedor" />
-      {isLoading ? <Cargando /> : (
-        <Opciones
-          valor={valor?.id ?? null}
-          onChange={(id) => { const p = data?.find((x) => x.id === id); if (p) onChange(p); }}
-          opciones={(data ?? []).map((p) => ({ valor: p.id, titulo: p.nombre, detalle: p.ultimaCompra ? `Última compra: ${verFecha(p.ultimaCompra)}` : 'Sin compras todavía' }))}
-        />
-      )}
-      {data?.length === 0 && <p className="tenue">{q ? 'No hay proveedores con ese nombre.' : 'Todavía no hay proveedores cargados.'}</p>}
-      {valor && !valor.id && (
-        <div className="atencion-item" style={{ gridTemplateColumns: '1fr auto' }}>
-          <span><b>{valor.nombre}</b><br /><span className="chico tenue">Proveedor nuevo: se guarda al terminar.</span></span>
-          <button type="button" className="boton fantasma" onClick={() => setNuevo(valor.nombre)}>Cambiar</button>
-        </div>
-      )}
-      {puede('proveedores', 2) && (nuevo === null ? (
-        <button type="button" data-guia="nuevo" className="boton secundario" onClick={() => setNuevo(q)}><Plus size={18} aria-hidden /> Es un proveedor nuevo</button>
-      ) : (
+      {/* "Nuevo" al lado del buscador, a la vista (no al pie de una lista larga). */}
+      <div className="elegir-o-nuevo">
+        <div style={{ flex: 1, minWidth: 0 }}><Buscador placeholder="Buscar por nombre" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar proveedor" /></div>
+        {puede('proveedores', 2) && nuevo === null && <button type="button" data-guia="nuevo" className="boton secundario" onClick={() => setNuevo(q)}><Plus size={18} aria-hidden /> Nuevo</button>}
+      </div>
+      {puede('proveedores', 2) && nuevo !== null && (
         <div className="hoja relleno" style={{ display: 'grid', gap: 12 }}>
           <b>Proveedor nuevo</b>
           <Entrada autoFocus placeholder="Nombre o razón social" value={nuevo} onChange={(e) => setNuevo(e.target.value)}
@@ -56,7 +44,21 @@ export function ElegirProveedor({ tipo, valor, onChange }: { tipo?: TipoMp; valo
             <button type="button" className="boton fantasma" onClick={() => setNuevo(null)}>Cancelar</button>
           </div>
         </div>
-      ))}
+      )}
+      {valor && !valor.id && (
+        <div className="atencion-item" style={{ gridTemplateColumns: '1fr auto' }}>
+          <span><b>{valor.nombre}</b><br /><span className="chico tenue">Proveedor nuevo: se guarda al terminar.</span></span>
+          <button type="button" className="boton fantasma" onClick={() => setNuevo(valor.nombre)}>Cambiar</button>
+        </div>
+      )}
+      {isLoading ? <Cargando /> : (
+        <Opciones
+          valor={valor?.id ?? null}
+          onChange={(id) => { const p = data?.find((x) => x.id === id); if (p) onChange(p); }}
+          opciones={(data ?? []).map((p) => ({ valor: p.id, titulo: p.nombre, detalle: p.ultimaCompra ? `Última compra: ${verFecha(p.ultimaCompra)}` : 'Sin compras todavía' }))}
+        />
+      )}
+      {data?.length === 0 && <p className="tenue">{q ? 'No hay proveedores con ese nombre.' : 'Todavía no hay proveedores cargados.'}</p>}
     </div>
   );
 }
