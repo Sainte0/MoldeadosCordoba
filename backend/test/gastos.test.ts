@@ -39,6 +39,19 @@ describe('gastos, caja chica y tablero (moldeados_test)', () => {
     expect(b[8]).toMatchObject({ mes: 9, ingresos: 500_000, resultado: 500_000, acumulado: 0, variacion: 200 });
   });
 
+  it('producción = pallets terminados, por día de Argentina (no partes ni sueltos)', async () => {
+    const [{ id: maq }] = await db('maquinas').insert({ codigo: `T-${Date.now()}`, nombre: 'T' }).returning('id');
+    const [{ id: v }] = await db('variantes').insert({ codigo: `TB-${Date.now()}`, nombre: 'T', tamano: 'grande', maquina_id: maq }).returning('id');
+    const palet = (created_at: string, suelto = false) => ({ variante_id: v, ancho: 3, largo: 2, alto: 5, paquetes: 30, usuario_id: u, created_at, suelto });
+    // 31/8 a las 23:30 en Córdoba es 1/9 en UTC: tiene que contar en agosto.
+    await db('palets').insert([palet('2026-08-31T23:30:00-03:00'), palet('2026-08-10T10:00:00-03:00', true)]);
+    const b = await balanceAnual(db, 2026);
+    expect([b[7]!.maplesProducidos, b[8]!.maplesProducidos]).toEqual([30 * 60, 0]);
+    const t = await tablero(db, '2026-08-31', '2026-08-31');
+    expect(t.pallets).toMatchObject([{ total: 1, maples: 1800 }]);
+    expect((await armarResumen(db, '2026-08-31')).texto).toContain('1 pallet terminado');
+  });
+
   it('un gasto con caja chica la descuenta y anularlo la devuelve; con transferencia no la toca', async () => {
     await db('caja_movimientos').insert({ fecha: '2026-11-01', monto_centavos: 5_000_000, motivo: 'reposicion', concepto: 'Inicio', usuario_id: u });
     const g = await gasto(1_200_000, 'caja_chica');
@@ -81,6 +94,6 @@ describe('gastos, caja chica y tablero (moldeados_test)', () => {
     expect(r.texto).toContain('*Ventas:* 1 venta,');
     expect(r.texto).toContain('Granja: $');
     expect(r.texto).toContain('Cheque nuestro a cubrir el 05/11');
-    expect(r.texto).toContain('sin producción cargada');
+    expect(r.texto).toContain('sin pallets terminados');
   });
 });

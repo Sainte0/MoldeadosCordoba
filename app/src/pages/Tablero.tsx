@@ -8,13 +8,14 @@ import { useDemorado, useFiltros } from '../filtros';
 import { Muestra } from '../MapleVista';
 import { BotonExportar } from './Exportar';
 import { Cabecera, Cargando, Dialogo } from '../ui';
+import { EN_PRUEBA } from '../prueba';
 
 // Dos series, siempre en este orden y color (validados para daltonismo con el validador de paleta):
 // ingresos = azul de la marca, egresos = naranja cartón.
 const C_INGRESOS = '#004fbc';
 const C_EGRESOS = '#c2691f';
 
-interface Ranking { id: string; nombre: string; total: number }
+interface Ranking { id: string; nombre: string; total: number; colorHex?: string | null; maples?: number; pesos?: number }
 interface Datos {
   desde: string; hasta: string; paso: 'day' | 'week';
   ventas: { total: number; conFactura: number; cantidad: number; maples: number };
@@ -25,6 +26,7 @@ interface Datos {
   produccion: { codigo: string; colorHex: string | null; paquetes: number; maples: number; minutos: number }[];
   consumo: { nombre: string; unidad: Unidad; real: number; teorico: number }[];
   serie: { inicio: string; ingresos: number; egresos: number }[];
+  porMaple: Ranking[]; pallets: Ranking[]; pedidosAbiertos: { cantidad: number; pallets: number };
   porCalidad: { calidad: 'primera' | 'segunda'; total: number; maples: number }[];
   costos: {
     porCodigo: { id: string; codigo: string; colorHex: string | null; costoMaple: number | null; faltaPrecio: boolean; precioMaple: number | null; maplesVendidos: number }[];
@@ -86,7 +88,6 @@ export function Tablero() {
   const { data: t, isLoading } = useQuery({ queryKey: ['tablero', desde, hasta], queryFn: () => api<Datos>(`/tablero?desde=${desde}&hasta=${hasta}`) });
   const { data: a } = useQuery({ queryKey: ['tablero', comp?.[0], comp?.[1]], enabled: !!comp, queryFn: () => api<Datos>(`/tablero?desde=${comp![0]}&hasta=${comp![1]}`) });
   const antes = comp ? a : undefined;
-  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
   return (
     <div className="ancho" style={{ display: 'grid', gap: 16 }}>
@@ -118,7 +119,7 @@ export function Tablero() {
         <>
           <div className="cifras">
             <div><span className={`cifra ${t.resultado < 0 ? 'saldo-mas' : 'saldo-ok'}`}>{t.resultado < 0 ? '− ' : ''}{formatPesos(Math.abs(t.resultado))}</span><small>{t.resultado < 0 ? 'resultado: salió más de lo que se vendió' : 'resultado: ventas menos egresos'}</small><Cambio ahora={t.resultado} antes={antes?.resultado} /></div>
-            <div><span className="cifra">{formatPesos(t.ventas.total)}</span><small>total ingresos (ventas) · {plural(t.ventas.maples, 'maple', 'maples')} en {plural(t.ventas.cantidad, 'despacho', 'despachos')}</small><Cambio ahora={t.ventas.total} antes={antes?.ventas.total} /></div>
+            <div><span className="cifra">{formatPesos(t.ventas.total)}</span><small>total ingresos (ventas) · {plural(t.ventas.maples, 'maple', 'maples')} en {plural(t.ventas.cantidad, 'despacho', 'despachos')}</small>{/* Cuenta 1 / Cuenta 2 queda oculto en el período de prueba (prueba.ts). */}{!EN_PRUEBA && t.ventas.total > 0 && <small className="tenue">Cuenta 1 {formatPesos(t.ventas.conFactura)} · Cuenta 2 {formatPesos(t.ventas.total - t.ventas.conFactura)}</small>}<Cambio ahora={t.ventas.total} antes={antes?.ventas.total} /></div>
             <div><span className="cifra">{formatPesos(t.compras.total)}</span><small>en compras de materia prima</small><Cambio ahora={t.compras.total} antes={antes?.compras.total} /></div>
             <div><span className="cifra">{formatPesos(t.gastos.total)}</span><small>en egresos</small><Cambio ahora={t.gastos.total} antes={antes?.gastos.total} /></div>
           </div>
@@ -127,6 +128,7 @@ export function Tablero() {
             <Link to="/cuentas" className="tile-link"><span className="cifra">{formatPesos(t.porCobrar)}</span><small>nos deben los clientes hoy</small></Link>
             <Link to="/cuentas" className="tile-link"><span className="cifra">{formatPesos(t.porPagar)}</span><small>les debemos a proveedores hoy</small></Link>
             <Link to="/caja" className="tile-link"><span className="cifra">{formatPesos(t.caja)}</span><small>en caja chica</small></Link>
+            <Link to="/pedidos" className="tile-link"><span className="cifra">{t.pedidosAbiertos.cantidad ? plural(t.pedidosAbiertos.cantidad, 'pedido', 'pedidos') : 'Ninguno'}</span><small>{t.pedidosAbiertos.cantidad ? `por cargar · ${plural(t.pedidosAbiertos.pallets, 'pallet', 'pallets')}` : 'pedido por cargar'}</small></Link>
             <Link to="/palets" className="tile-link"><span className="cifra">{t.paletsListos.cantidad ? plural(t.paletsListos.cantidad, 'pallet', 'pallets') : 'Ninguno'}</span><small>{t.paletsListos.cantidad ? `listos para salir · ${plural(t.paletsListos.paquetes, 'paquete', 'paquetes')}` : 'pallet listo para salir'}</small></Link>
           </div>
           {t.materiasBajoMinimo > 0 && (
@@ -135,7 +137,7 @@ export function Tablero() {
             </Link>
           )}
 
-          <BalanceMensual anio={Number(f.anio) || new Date().getFullYear()} onAnio={(a) => setF({ anio: String(a) })} />
+          <BalanceMensual anio={Number(f.anio) || Number(hoy().slice(0, 4))} onAnio={(a) => setF({ anio: String(a) })} />
 
           <section className="hoja relleno" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
             <h3>Entradas y salidas {t.paso === 'week' ? 'por semana' : 'por día'}</h3>
@@ -148,6 +150,12 @@ export function Tablero() {
             <BarrasRanking titulo="Compras por proveedor" filas={t.porProveedor} color={C_EGRESOS} vacio="Sin compras en el período." enlace={(id) => `/cuentas/proveedor/${id}`} />
           </div>
           <CostoYMargen c={t.costos} />
+
+          <div className="rejilla par">
+            {/* En maples, no en pesos: en el período de prueba los precios están en $ 0. */}
+            <BarrasRanking titulo="Ventas por maple" filas={t.porMaple.map((m) => ({ ...m, total: m.maples ?? 0, pesos: m.total })).sort((x, y) => y.total - x.total)} color={C_INGRESOS} vacio="Sin ventas en el período." formato={(n) => plural(n, 'maple', 'maples')} detalle={(f) => (f.pesos ? formatPesos(f.pesos) : '')} />
+            <BarrasRanking titulo="Pallets terminados" filas={t.pallets} color="#a87b45" vacio="No se terminaron pallets en el período." formato={(n) => plural(n, 'pallet', 'pallets')} detalle={(f) => plural(f.maples ?? 0, 'maple', 'maples')} enlace={() => '/palets'} />
+          </div>
 
           <div className="rejilla par">
             <BarrasRanking titulo="Egresos por categoría" filas={t.porCategoria} color={C_EGRESOS} vacio="Sin egresos en el período." />
@@ -179,7 +187,7 @@ export function Tablero() {
 }
 
 /** Ranking de una sola serie: barras horizontales con el valor al final. Más de 6 → el resto se agrupa. */
-function BarrasRanking({ titulo, filas, color, vacio, enlace }: { titulo: string; filas: Ranking[]; color: string; vacio: string; enlace?: (id: string) => string }) {
+function BarrasRanking({ titulo, filas, color, vacio, enlace, formato = formatPesos, detalle }: { titulo: string; filas: Ranking[]; color: string; vacio: string; enlace?: (id: string) => string; formato?: (n: number) => string; detalle?: (f: Ranking) => string }) {
   const top = filas.slice(0, 6);
   const resto = filas.slice(6).reduce((a, f) => a + f.total, 0);
   const lista = resto ? [...top, { id: '', nombre: `Otros (${filas.length - 6})`, total: resto }] : top;
@@ -192,7 +200,10 @@ function BarrasRanking({ titulo, filas, color, vacio, enlace }: { titulo: string
         {lista.map((f) => {
           const cont = (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>{f.nombre}</span><span className="cifra">{formatPesos(f.total)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span className="con-muestra">{f.colorHex !== undefined && <Muestra color={f.colorHex} />}<span>{f.nombre}{detalle && f.id && detalle(f) && <span className="chico tenue"> · {detalle(f)}</span>}</span></span>
+                <span className="cifra">{formato(f.total)}</span>
+              </div>
               <div style={{ height: 10, marginTop: 4 }}><div style={{ width: `${(f.total / max) * 100}%`, minWidth: 4, height: '100%', background: color, borderRadius: '0 4px 4px 0' }} /></div>
             </>
           );
@@ -204,7 +215,7 @@ function BarrasRanking({ titulo, filas, color, vacio, enlace }: { titulo: string
 }
 
 /** Columnas agrupadas: ingresos y egresos por período, un solo eje en pesos, con tooltip y vista de tabla. */
-function GraficoIngresosEgresos({ serie, paso }: { serie: Datos['serie']; paso: 'day' | 'week' }) {
+function GraficoIngresosEgresos({ serie, paso, sinTabla }: { serie: Datos['serie']; paso: 'day' | 'week' | 'month'; sinTabla?: boolean }) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -216,6 +227,8 @@ function GraficoIngresosEgresos({ serie, paso }: { serie: Datos['serie']; paso: 
     return () => o.disconnect();
   }, []);
 
+  // Todo en $ 0 (en la prueba los precios están en cero): un gráfico vacío con cinco "$0" no dice nada.
+  if (!serie.some((s) => s.ingresos || s.egresos)) return <p className="tenue">Sin ventas ni egresos en pesos en el período.</p>;
   const alto = 240, mL = 64, mR = 8, mT = 8, mB = 28;
   const max = Math.max(1, ...serie.flatMap((s) => [s.ingresos, s.egresos]));
   // Escala "linda": 1, 2 o 5 × 10^n por encima del máximo, en 4 marcas.
@@ -226,7 +239,8 @@ function GraficoIngresosEgresos({ serie, paso }: { serie: Datos['serie']; paso: 
   const barra = Math.max(2, Math.min(24, (banda * 0.7 - 2) / 2));
   const y = (v: number) => mT + plotH - (v / tope) * plotH;
   const cada = Math.ceil(serie.length / Math.max(1, Math.floor(plotW / 56))); // etiquetas sin pisarse
-  const etiqueta = (iso: string) => { const [, m, d] = iso.split('-'); return paso === 'week' ? `sem ${Number(d)}/${Number(m)}` : `${Number(d)}/${Number(m)}`; };
+  const etiqueta = (iso: string) => { const [, m, d] = iso.split('-'); return paso === 'month' ? MESES[Number(m) - 1]!.slice(0, 3) : paso === 'week' ? `sem ${Number(d)}/${Number(m)}` : `${Number(d)}/${Number(m)}`; };
+  const cuando = (iso: string) => (paso === 'month' ? MESES[Number(iso.slice(5, 7)) - 1] : paso === 'week' ? `Semana del ${verFecha(iso)}` : verFecha(iso));
   const columna = (x: number, v: number) => {
     const top = y(v), base = mT + plotH, r = Math.min(4, base - top);
     if (v <= 0) return '';
@@ -264,19 +278,20 @@ function GraficoIngresosEgresos({ serie, paso }: { serie: Datos['serie']; paso: 
         </svg>
         {h && hover !== null && (
           <div role="tooltip" style={{ position: 'absolute', top: 0, left: Math.min(Math.max(0, mL + hover * banda + banda / 2 - 90), ancho - 180), width: 180, background: 'var(--tinta)', color: '#fff', borderRadius: 10, padding: '8px 12px', fontSize: '0.85rem', pointerEvents: 'none' }}>
-            <b>{paso === 'week' ? `Semana del ${verFecha(h.inicio)}` : verFecha(h.inicio)}</b>
+            <b>{cuando(h.inicio)}</b>
             <div>Ingresos: {formatPesos(h.ingresos)}</div>
             <div>Egresos: {formatPesos(h.egresos)}</div>
+            <div>Resultado: {h.ingresos < h.egresos ? '− ' : ''}{formatPesos(Math.abs(h.ingresos - h.egresos))}</div>
           </div>
         )}
       </div>
-      <details style={{ marginTop: 8 }}>
+      {!sinTabla && <details style={{ marginTop: 8 }}>
         <summary className="chico" style={{ cursor: 'pointer' }}>Ver como tabla</summary>
         <table className="permisos" style={{ marginTop: 8 }}>
-          <thead><tr><th>{paso === 'week' ? 'Semana del' : 'Día'}</th><th>Ingresos</th><th>Egresos</th></tr></thead>
-          <tbody>{serie.filter((s) => s.ingresos || s.egresos).map((s) => <tr key={s.inicio}><td>{verFecha(s.inicio)}</td><td>{formatPesos(s.ingresos)}</td><td>{formatPesos(s.egresos)}</td></tr>)}</tbody>
+          <thead><tr><th>{paso === 'month' ? 'Mes' : paso === 'week' ? 'Semana del' : 'Día'}</th><th>Ingresos</th><th>Egresos</th></tr></thead>
+          <tbody>{serie.filter((s) => s.ingresos || s.egresos).map((s) => <tr key={s.inicio}><td>{paso === 'month' ? cuando(s.inicio) : verFecha(s.inicio)}</td><td>{formatPesos(s.ingresos)}</td><td>{formatPesos(s.egresos)}</td></tr>)}</tbody>
         </table>
-      </details>
+      </details>}
     </div>
   );
 }
@@ -340,9 +355,9 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 /** "Balance — resumen mensual", con las mismas columnas que la planilla de finanzas, más los maples del mes. */
 function BalanceMensual({ anio, onAnio }: { anio: number; onAnio: (a: number) => void }) {
   const { data } = useQuery({ queryKey: ['balance', anio], queryFn: () => api<MesBalance[]>(`/tablero/balance?anio=${anio}`) });
-  const actual = new Date().getFullYear();
+  const actual = Number(hoy().slice(0, 4));
   // Del año en curso, hasta este mes; los meses sin nada al principio del año no se muestran.
-  const hasta = anio === actual ? new Date().getMonth() + 1 : 12;
+  const hasta = anio === actual ? Number(hoy().slice(5, 7)) : 12;
   const primero = data?.findIndex((m) => m.ingresos || m.egresos || m.maplesProducidos) ?? -1;
   const filas = (data ?? []).filter((m) => m.mes <= hasta && (primero < 0 || m.mes > primero));
   const total = (k: keyof MesBalance) => filas.reduce((a, m) => a + Number(m[k] ?? 0), 0);
@@ -355,7 +370,10 @@ function BalanceMensual({ anio, onAnio }: { anio: number; onAnio: (a: number) =>
           {[actual - 1, actual].map((a) => <button key={a} aria-pressed={anio === a} onClick={() => onAnio(a)}>{a}</button>)}
         </div>
       </div>
-      {!filas.length ? <p className="tenue" style={{ padding: '0 18px 18px' }}>Sin movimientos en {anio}.</p> : (
+      {!filas.length ? <p className="tenue" style={{ padding: '0 18px 18px' }}>Sin movimientos en {anio}.</p> : (<>
+        {filas.length > 1 && <div style={{ padding: '4px 18px 12px' }}>
+          <GraficoIngresosEgresos paso="month" sinTabla serie={filas.map((m) => ({ inicio: `${anio}-${String(m.mes).padStart(2, '0')}-01`, ingresos: m.ingresos, egresos: m.egresos }))} />
+        </div>}
         <div className="tabla-scroll">
           <table className="tabla-balance">
             <thead><tr><th>Mes</th><th>Total ingresos</th><th>Total egresos</th><th>Resultado del mes</th><th>Saldo acumulado</th><th>% vs mes anterior</th><th>Maples producidos</th><th>Maples vendidos</th></tr></thead>
@@ -372,7 +390,7 @@ function BalanceMensual({ anio, onAnio }: { anio: number; onAnio: (a: number) =>
             <tfoot><tr><th>Total</th><td>{formatPesos(total('ingresos'))}</td><td>{formatPesos(total('egresos'))}</td><td>{signo(total('resultado'))}</td><td>{signo(filas.at(-1)?.acumulado ?? 0)}</td><td /><td>{total('maplesProducidos').toLocaleString('es-AR')}</td><td>{total('maplesVendidos').toLocaleString('es-AR')}</td></tr></tfoot>
           </table>
         </div>
-      )}
+      </>)}
     </section>
   );
 }

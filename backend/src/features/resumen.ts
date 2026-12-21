@@ -1,7 +1,7 @@
 import { enviarMail } from '../lib/mail.js';
 import type { FastifyInstance } from 'fastify';
 import type { Knex } from 'knex';
-import { formatCantidad, formatPesos, LABEL_TURNO, type Turno, type Unidad } from '@moldeados/shared';
+import { formatCantidad, formatPesos } from '@moldeados/shared';
 import { env } from '../config/env.js';
 import { db } from '../db.js';
 import { requerir } from '../lib/auth.js';
@@ -24,10 +24,10 @@ export async function armarResumen(q: Knex, fecha: string): Promise<{ titulo: st
     q('ventas as v').join('clientes as c', 'c.id', 'v.cliente_id').whereNull('v.anulado_at').where('v.fecha', fecha).groupBy('c.nombre')
       .select('c.nombre', q.raw('sum(v.total_centavos)::bigint as total')).orderBy('total', 'desc').limit(5),
     q('movimientos_dinero').whereNull('anulado_at').where({ fecha, tipo: 'cobro' }).first(q.raw('coalesce(sum(monto_centavos), 0)::bigint as total')),
-    q('partes as p').join('maquinas as m', 'm.id', 'p.maquina_id').whereNull('p.anulado_at').where('p.fecha', fecha).groupBy('m.codigo', 'p.turno')
-      .select('m.codigo', 'p.turno', q.raw('sum(p.paquetes)::int as paquetes'), q.raw('sum(p.minutos)::int as minutos'),
-        q.raw('sum(case when p.maples_por_hora > 0 then floor(p.maples_por_hora * p.minutos / 60.0 / p.maples_por_paquete) end)::int as esperado'))
-      .orderBy(['m.codigo', 'p.turno']),
+    // Producción = pallets terminados en el día (la carga por turno quedó escondida).
+    q('palets as p').join('variantes as v', 'v.id', 'p.variante_id').whereNull('p.anulado_at').where('p.suelto', false)
+      .whereRaw("(p.created_at at time zone 'America/Argentina/Buenos_Aires')::date = ?", [fecha]).groupBy('v.codigo', 'p.alto')
+      .select('v.codigo', 'p.alto', q.raw('count(*)::int as pallets')).orderBy(['v.codigo', { column: 'p.alto', order: 'desc' }]),
     q('compras as c').join('compra_items as i', 'i.compra_id', 'c.id').whereNull('c.anulada_at').where({ 'c.fecha': fecha, 'c.tipo': 'pesaje' })
       .first(q.raw('count(distinct c.id)::int as n'), q.raw('coalesce(sum(i.cantidad), 0)::bigint as gramos'), q.raw('coalesce(sum(i.subtotal_centavos), 0)::bigint as total')),
     q('compras').whereNull('anulada_at').where({ fecha }).first(q.raw('coalesce(sum(total_centavos), 0)::bigint as total')),
@@ -36,8 +36,9 @@ export async function armarResumen(q: Knex, fecha: string): Promise<{ titulo: st
       .whereNull('m.anulado_at').whereIn('m.medio', ['cheque', 'echeq']).whereBetween('m.cheque_fecha_cobro', [fecha, q.raw("?::date + 2", [fecha])])
       .where((w) => w.where('m.cheque_estado', 'cartera').orWhere('m.tipo', 'pago'))
       .select('m.tipo', 'm.monto_centavos as monto', 'm.cheque_fecha_cobro as dia', q.raw('coalesce(c.nombre, p.nombre) as quien')).orderBy('m.cheque_fecha_cobro'),
-    q('pedidos as p').join('clientes as c', 'c.id', 'p.cliente_id').where('p.estado', 'abierto').where('p.fecha_entrega', '<=', q.raw("?::date + 1", [fecha]))
-      .select('c.nombre', 'p.fecha_entrega as dia').orderBy('p.fecha_entrega'),
+    q('pedidos as p').join('clientes as c', 'c.id', 'p.cliente_id').where('p.estado', 'abierto')
+      .where((w) => w.whereNull('p.fecha_entrega').orWhere('p.fecha_entrega', '<=', q.raw("?::date + 1", [fecha])))
+      .select('c.nombre', 'p.fecha_entrega as dia').orderBy('p.created_at'),
   ]);
   const [porCobrar, materias, maquinas, clientes] = await Promise.all([
     q.raw(`select (coalesce((select sum(total_centavos) from ventas where anulado_at is null), 0) + coalesce((select sum(monto_centavos) from saldos_iniciales where cliente_id is not null and anulado_at is null), 0)
@@ -52,17 +53,15 @@ export async function armarResumen(q: Knex, fecha: string): Promise<{ titulo: st
   l.push(`*Ventas:* ${n(ventas?.n) ? `${n(ventas?.n)} ${n(ventas?.n) === 1 ? 'venta' : 'ventas'}, ${n(ventas?.maples).toLocaleString('es-AR')} maples, ${formatPesos(n(ventas?.total))}` : 'sin ventas'}`);
   for (const c of porCliente) l.push(`  · ${c.nombre}: ${formatPesos(n(c.total))}`);
   l.push(`*Cobrado:* ${formatPesos(n(cobros?.total))}`);
-  const totalPaq = partes.reduce((a: number, p: { paquetes: number }) => a + p.paquetes, 0);
-  l.push(`*Producción:* ${partes.length ? `${totalPaq.toLocaleString('es-AR')} paquetes` : 'sin producción cargada'}`);
-  for (const p of partes as { codigo: string; turno: Turno; paquetes: number; esperado: number | null }[]) {
-    l.push(`  · ${p.codigo} ${LABEL_TURNO[p.turno].toLowerCase()}: ${p.paquetes} paq.${p.esperado ? ` (rinde ${Math.round((p.paquetes / p.esperado) * 100)} %)` : ''}`);
-  }
+  const totalPallets = partes.reduce((a: number, p: { pallets: number }) => a + p.pallets, 0);
+  l.push(`*Producción:* ${totalPallets ? `${totalPallets} ${totalPallets === 1 ? 'pallet terminado' : 'pallets terminados'}` : 'sin pallets terminados'}`);
+  for (const p of partes as { codigo: string; alto: number; pallets: number }[]) l.push(`  · ${p.codigo} de ${p.alto}: ${p.pallets}`);
   if (n(pesajes?.n)) l.push(`*Cartón recibido:* ${formatCantidad(n(pesajes?.gramos), 'kg')} en ${n(pesajes?.n)} entradas`);
   l.push(`*Compras:* ${formatPesos(n(compras?.total))} · *Gastos:* ${formatPesos(n(gastos?.total))}`);
   l.push(`*Nos deben en total:* ${formatPesos(n(porCobrar.rows[0]?.s))}`);
   const avisos: string[] = [];
   for (const c of cheques as { tipo: string; monto: number; dia: string; quien: string }[]) avisos.push(`Cheque ${c.tipo === 'pago' ? 'nuestro a cubrir' : 'para depositar'} ${c.dia === fecha ? 'hoy' : `el ${c.dia.slice(8, 10)}/${c.dia.slice(5, 7)}`}: ${formatPesos(n(c.monto))} (${c.quien})`);
-  for (const p of pedidos as { nombre: string; dia: string }[]) avisos.push(`Pedido de ${p.nombre} ${p.dia < fecha ? 'atrasado' : p.dia === fecha ? 'para hoy' : 'para mañana'}`);
+  for (const p of pedidos as { nombre: string; dia: string | null }[]) avisos.push(`Pedido de ${p.nombre} ${!p.dia ? 'sin cargar' : p.dia < fecha ? 'atrasado' : p.dia === fecha ? 'para hoy' : 'para mañana'}`);
   for (const m of materias as { nombre: string; estado: { titulo: string; detalle: string } }[]) avisos.push(`${m.nombre}: ${m.estado.titulo.toLowerCase()}. ${m.estado.detalle}`);
   for (const m of maquinas.filter((x) => x.activo && x.leTocaService)) avisos.push(`${m.codigo}: le toca service (${m.horasDesdeService} h)`);
   const leToca = clientes.filter((c) => c.estado === 'le_toca').length;

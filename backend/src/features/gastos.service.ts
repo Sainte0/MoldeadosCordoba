@@ -68,6 +68,9 @@ export async function saldoCaja(db: Knex): Promise<number> {
  * "Resultado" es ventas − compras − gastos del período (lo facturado y lo no facturado, sin IVA separado):
  * es la foto del dueño, no un balance contable.
  */
+/** Día (hora Argentina) en que se terminó un pallet: no tiene fecha propia, vale su alta. */
+const PALET_DIA = "(p.created_at at time zone 'America/Argentina/Buenos_Aires')::date";
+
 export async function tablero(db: Knex, desde: string, hasta: string) {
   const enRango = (col: string) => (q: Knex.QueryBuilder) => q.whereBetween(col, [desde, hasta]);
 
@@ -82,7 +85,7 @@ export async function tablero(db: Knex, desde: string, hasta: string) {
     db('movimientos_dinero').whereNull('anulado_at').where({ tipo: 'pago' }).modify(enRango('fecha')).first(db.raw('coalesce(sum(monto_centavos), 0)::bigint as total')),
   ]);
 
-  const [porCliente, porProveedor, porCategoria, produccion, consumo, porCalidad] = await Promise.all([
+  const [porCliente, porProveedor, porCategoria, produccion, consumo, porCalidad, porMaple, pallets] = await Promise.all([
     db('ventas as v').join('clientes as c', 'c.id', 'v.cliente_id').whereNull('v.anulado_at').modify(enRango('v.fecha'))
       .groupBy('c.id', 'c.nombre').select('c.id', 'c.nombre', db.raw('sum(v.total_centavos)::bigint as total')).orderBy('total', 'desc'),
     db('compras as c').join('proveedores as p', 'p.id', 'c.proveedor_id').whereNull('c.anulada_at').modify(enRango('c.fecha'))
@@ -97,6 +100,14 @@ export async function tablero(db: Knex, desde: string, hasta: string) {
     // Como "Desglose de ventas por calidad" de la planilla. Sin IVA no: es lo vendido (subtotales de cada renglón).
     db('venta_items as i').join('ventas as v', 'v.id', 'i.venta_id').whereNull('v.anulado_at').modify(enRango('v.fecha'))
       .groupBy('i.calidad').select('i.calidad', db.raw('sum(i.subtotal_centavos)::bigint as total'), db.raw('sum(i.maples)::bigint as maples')),
+    db('venta_items as i').join('ventas as v', 'v.id', 'i.venta_id').join('variantes as va', 'va.id', 'i.variante_id').whereNull('v.anulado_at').modify(enRango('v.fecha'))
+      .groupBy('va.id', 'va.codigo', 'va.color_hex').select('va.id', 'va.codigo as nombre', 'va.color_hex as colorHex', db.raw('sum(i.subtotal_centavos)::bigint as total'), db.raw('sum(i.maples)::bigint as maples'))
+      .orderBy('total', 'desc'),
+    // Lo producido = pallets terminados (plastificadora o armados de partes). Los "sueltos" se arman al despachar: no son producción nueva.
+    db('palets as p').join('variantes as va', 'va.id', 'p.variante_id').whereNull('p.anulado_at').where('p.suelto', false)
+      .whereRaw(`${PALET_DIA} between ? and ?`, [desde, hasta])
+      .groupBy('va.id', 'va.codigo', 'va.color_hex').select('va.id', 'va.codigo as nombre', 'va.color_hex as colorHex', db.raw('count(*)::int as total'), db.raw('sum(p.paquetes * va.maples_por_paquete)::bigint as maples'))
+      .orderBy('total', 'desc'),
   ]);
 
   // Serie: por día hasta 45 días, si no por semana (lunes). Días/semanas sin movimiento van en cero.
@@ -123,13 +134,15 @@ export async function tablero(db: Knex, desde: string, hasta: string) {
     { paso, desde, hasta },
   );
 
-  const [porCobrar, porPagar, caja, bajoMinimo, palets] = await Promise.all([
+  const [porCobrar, porPagar, caja, bajoMinimo, palets, pedidos] = await Promise.all([
     db.raw(`select (coalesce((select sum(total_centavos) from ventas where anulado_at is null), 0) + coalesce((select sum(monto_centavos) from saldos_iniciales where cliente_id is not null and anulado_at is null), 0) - coalesce((select sum(monto_centavos) from movimientos_dinero where tipo = 'cobro' and anulado_at is null), 0))::bigint as s`),
     db.raw(`select (coalesce((select sum(total_centavos) from compras where anulada_at is null), 0) + coalesce((select sum(monto_centavos) from saldos_iniciales where proveedor_id is not null and anulado_at is null), 0) - coalesce((select sum(monto_centavos) from movimientos_dinero where tipo = 'pago' and anulado_at is null), 0))::bigint as s`),
     saldoCaja(db),
     db.raw(`select count(*)::int as n from materias_primas m where m.deleted_at is null and m.activo and m.stock_minimo > 0
             and (select coalesce(sum(cantidad), 0) from movimientos_stock s where s.materia_prima_id = m.id) < m.stock_minimo`),
     db('palets').whereNull('anulado_at').whereNull('venta_id').first(db.raw('count(*)::int as n'), db.raw('coalesce(sum(paquetes), 0)::int as paquetes')),
+    db('pedidos as p').where('p.estado', 'abierto').first(db.raw('count(*)::int as n'),
+      db.raw('coalesce((select sum(i.pallets) from pedido_items i join pedidos x on x.id = i.pedido_id where x.estado = ?), 0)::int as pallets', ['abierto'])),
   ]);
 
   const n = (x: unknown) => Number(x ?? 0);
@@ -141,6 +154,9 @@ export async function tablero(db: Knex, desde: string, hasta: string) {
     cobros: n(cobros?.total), pagos: n(pagos?.total),
     resultado: n(ventas?.total) - n(compras?.total) - n(gastos?.total),
     porCliente, porProveedor, porCategoria, produccion, consumo,
+    porMaple: (porMaple as Record<string, string>[]).map((m) => ({ id: m.id!, nombre: m.nombre!, colorHex: m.colorHex ?? null, total: n(m.total), maples: n(m.maples) })),
+    pallets: (pallets as Record<string, string>[]).map((m) => ({ id: m.id!, nombre: m.nombre!, colorHex: m.colorHex ?? null, total: n(m.total), maples: n(m.maples) })),
+    pedidosAbiertos: { cantidad: n(pedidos?.n), pallets: n(pedidos?.pallets) },
     porCalidad: (porCalidad as { calidad: string; total: string; maples: string }[]).map((c) => ({ calidad: c.calidad as 'primera' | 'segunda', total: n(c.total), maples: n(c.maples) })),
     serie: serie.rows as { inicio: string; ingresos: number; egresos: number }[],
     porCobrar: n(porCobrar.rows[0]?.s), porPagar: n(porPagar.rows[0]?.s), caja,
@@ -161,7 +177,9 @@ export async function balanceAnual(db: Knex, anio: number) {
     cob as (select extract(month from fecha)::int as mes, sum(monto_centavos) as s from movimientos_dinero where tipo = 'cobro' and anulado_at is null and extract(year from fecha) = :anio group by 1),
     com as (select extract(month from fecha)::int as mes, sum(total_centavos) as s from compras where anulada_at is null and extract(year from fecha) = :anio group by 1),
     gas as (select extract(month from fecha)::int as mes, sum(monto_centavos) as s from gastos where anulado_at is null and extract(year from fecha) = :anio group by 1),
-    pro as (select extract(month from fecha)::int as mes, sum(paquetes * maples_por_paquete) as s from partes where anulado_at is null and extract(year from fecha) = :anio group by 1),
+    pro as (select extract(month from d)::int as mes, sum(paquetes * maples_por_paquete) as s from (
+      select ${PALET_DIA} as d, p.paquetes, va.maples_por_paquete from palets p join variantes va on va.id = p.variante_id
+      where p.anulado_at is null and not p.suelto) x where extract(year from d) = :anio group by 1),
     ven as (select extract(month from v.fecha)::int as mes, sum(i.maples) as s from venta_items i join ventas v on v.id = i.venta_id where v.anulado_at is null and extract(year from v.fecha) = :anio group by 1)
     select m.mes, coalesce(ing.s, 0)::bigint as ingresos, coalesce(cob.s, 0)::bigint as cobrado, coalesce(com.s, 0)::bigint as compras, coalesce(gas.s, 0)::bigint as gastos,
       coalesce(pro.s, 0)::bigint as producidos, coalesce(ven.s, 0)::bigint as vendidos
