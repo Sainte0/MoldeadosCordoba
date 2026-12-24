@@ -8,7 +8,8 @@ import { useUrlConNumero } from '../filtros';
 import { MapleVista, Muestra } from '../MapleVista';
 import { Aviso, Campo, Cargando, Dialogo, Volver } from '../ui';
 import { Estado } from '../Estado';
-import { BotonEtiqueta, BotonPedirEtiqueta, EtiquetaPalet, SIN_IMPRESORA } from '../EtiquetaPalet';
+import { BotonEtiqueta, BotonPedirEtiqueta, EtiquetaPalet } from '../EtiquetaPalet';
+import { useImprime } from '../AvisoEtiquetas';
 
 interface Traza {
   id: string; numero: number; ancho: number; largo: number; alto: number; paquetes: number; vehiculo: Vehiculo | null; destino: string | null; notas: string | null;
@@ -26,6 +27,7 @@ export function PaletDetalle() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const { puede } = useSesion();
+  const imprime = useImprime();
   const qc = useQueryClient();
   const { data: p, isLoading, error } = useQuery({ queryKey: ['palet', id], queryFn: () => api<Traza>(`/palets/${id}`) });
   useUrlConNumero('/palets', id, p?.numero);
@@ -54,14 +56,13 @@ export function PaletDetalle() {
 
   const datosEtiqueta = { ...p, producido: fechas };
   const etiqueta = <EtiquetaPalet p={datosEtiqueta} />;
-  const imprime = puede('etiquetas', 2) && !SIN_IMPRESORA;
 
   // Orden por uso: qué palet es y en qué estado (lo que se busca al escanearlo), qué se puede hacer, de dónde salió,
   // y la etiqueta al final. Recién armado, la etiqueta va arriba.
   return (
     <div className="columna detalle-palet" style={{ display: 'grid', gap: 20 }}>
       <Volver a="/palets" texto="Stock de pallets" />
-      {recien && <div className="aviso ok" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><CheckCircle2 size={22} aria-hidden /> Pallet cargado al stock. {imprime ? 'Imprimí la etiqueta y pegala en el film.' : 'La etiqueta la imprime el encargado.'}</div>}
+      {recien && <div className="aviso ok" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><CheckCircle2 size={22} aria-hidden /> Pallet cargado al stock. {imprime ? 'Imprimí la etiqueta y pegala en el film.' : 'La etiqueta sale por la impresora de acá.'}</div>}
       {p.anuladoAt && <Aviso>Pallet anulado por {p.anuladoPor}, {verMomento(p.anuladoAt)}: {p.motivoAnulacion}</Aviso>}
 
       <header className="cabeza-detalle">
@@ -75,9 +76,9 @@ export function PaletDetalle() {
 
       {!p.anuladoAt && !p.suelto && (
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          {imprime && <BotonEtiqueta p={datosEtiqueta} texto={p.etiquetaImpresaAt ? 'Reimprimir etiqueta' : 'Imprimir etiqueta'} className={`boton ${recien || p.etiquetaPendiente ? 'primario' : 'secundario'}`} />}
+          {imprime && <BotonEtiqueta p={datosEtiqueta} pendiente={!!p.etiquetaPendiente} texto={p.etiquetaImpresaAt ? 'Reimprimir etiqueta' : 'Imprimir etiqueta'} className={`boton ${recien || p.etiquetaPendiente ? 'primario' : 'secundario'}`} />}
           {!imprime && !p.etiquetaPendiente && !vendido && puede('produccion', 2) && <BotonPedirEtiqueta id={p.id} texto={p.etiquetaImpresaAt ? 'Pedir de nuevo la etiqueta' : 'Pedir la etiqueta'} />}
-          <span className="chico tenue">{p.etiquetaPendiente ? 'Etiqueta por imprimir.' : p.etiquetaImpresaAt ? `Etiqueta impresa el ${verDiaHora(p.etiquetaImpresaAt)} por ${p.etiquetaImpresaPor}.` : ''}{!imprime && ' La imprime el encargado desde la computadora.'}</span>
+          <span className="chico tenue">{p.etiquetaPendiente ? 'Etiqueta por imprimir.' : p.etiquetaImpresaAt ? `Etiqueta impresa el ${verDiaHora(p.etiquetaImpresaAt)} por ${p.etiquetaImpresaPor}.` : ''}{!imprime && ' Sale por la impresora de plastificado.'}</span>
         </div>
       )}
 

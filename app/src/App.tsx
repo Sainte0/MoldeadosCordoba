@@ -14,6 +14,7 @@ import { useSesion } from './api';
 import { Login } from './pages/Login';
 import { Campana } from './Campana';
 import { Recorrido } from './Recorrido';
+import { AvisoEtiquetas, EtiquetasDetenidas, useImprime } from './AvisoEtiquetas';
 import { useAvisosEnVivo, type AvisoVivo } from './vivo';
 import { desactivarPush, reafirmarPush } from './push';
 import { Inicio } from './pages/Inicio';
@@ -77,6 +78,7 @@ function Marca() {
 
 export function App() {
   const { sesion, salir, puede } = useSesion();
+  const imprime = useImprime();
   const [abierto, setAbierto] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [confirmarSalir, setConfirmarSalir] = useState(false);
@@ -193,6 +195,7 @@ export function App() {
           );
         })}
         <NavLink to={`/ayuda?desde=${encodeURIComponent(pathname === '/ayuda' ? '' : pathname)}`} className={() => `nav-link${pathname === '/ayuda' ? ' activo' : ''}`}><CircleHelp size={20} aria-hidden /> Ayuda</NavLink>
+        {imprime ? <AvisoEtiquetas /> : <EtiquetasDetenidas>Tu usuario no imprime etiquetas. Tiene que entrar quien las imprime.</EtiquetasDetenidas>}
         <div className="nav-pie">
           <Reloj conFecha />
           <div>{sesion.usuario.nombre}</div>

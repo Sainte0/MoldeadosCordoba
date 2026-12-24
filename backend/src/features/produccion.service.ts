@@ -142,6 +142,7 @@ export function etiquetas(db: Knex, estado: 'pendientes' | 'impresas' | 'ultimas
       else qb.where('pa.etiqueta_pendiente', false).whereNotNull('pa.etiqueta_impresa_at').orderBy('pa.etiqueta_impresa_at', 'desc').limit(50);
     })
     .select('pa.id', 'pa.numero', 'pa.alto', 'pa.paquetes', 'pa.destino', 'pa.created_at as armadoAt', 'pa.etiqueta_pendiente as pendiente', 'pa.etiqueta_impresa_at as impresaAt', 'ui.nombre as impresaPor',
+      db.raw("(pa.etiqueta_pendiente and pa.updated_at < now() - interval '1 minute') as demorada"),
       'v.codigo', 'v.nombre as variante', 'v.color_hex as colorHex', 'v.maples_por_paquete as maplesPorPaquete',
       db.raw("(select array_agg(to_char(p.fecha, 'YYYY-MM-DD') order by p.fecha) from palet_lotes l join partes p on p.id = l.parte_id where l.palet_id = pa.id) as producido"));
 }
@@ -154,12 +155,17 @@ async function paletConEtiqueta(trx: Knex.Transaction, paletId: string) {
   return p;
 }
 
-/** El encargado la mandó a imprimir. Reimprimir pasa por acá también: queda la última, y todas en la auditoría. */
-export async function marcarEtiquetaImpresa(db: Knex, usuarioId: string, paletId: string): Promise<void> {
-  await db.transaction(async (trx) => {
+/**
+ * Se mandó a imprimir. Reimprimir pasa por acá también: queda la última, y todas en la auditoría.
+ * `soloPendiente`: tomarla antes de imprimir. Devuelve false si otra computadora u otra pestaña ya la tomó, para que salga una sola vez.
+ */
+export async function marcarEtiquetaImpresa(db: Knex, usuarioId: string, paletId: string, soloPendiente = false): Promise<boolean> {
+  return db.transaction(async (trx) => {
     const p = await paletConEtiqueta(trx, paletId);
-    await trx('palets').where({ id: p.id }).update({ etiqueta_pendiente: false, etiqueta_impresa_at: trx.fn.now(), etiqueta_impresa_por: usuarioId, updated_at: trx.fn.now() });
+    const n = await trx('palets').where({ id: p.id, ...(soloPendiente && { etiqueta_pendiente: true }) }).update({ etiqueta_pendiente: false, etiqueta_impresa_at: trx.fn.now(), etiqueta_impresa_por: usuarioId, updated_at: trx.fn.now() });
+    if (!n) return false;
     await auditar(trx, { usuarioId, accion: 'editar', entidad: 'palet', entidadId: p.id, motivo: p.etiqueta_impresa_at ? 'Etiqueta reimpresa' : 'Etiqueta impresa' });
+    return true;
   });
 }
 

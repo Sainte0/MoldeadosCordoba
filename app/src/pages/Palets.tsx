@@ -42,7 +42,7 @@ export function Palets() {
           </div>
           <div style={{ flex: 1, minWidth: 220 }}><Buscador placeholder="Buscar n.º de pallet, maple o cliente" value={f.q} onChange={(e) => setF({ q: e.target.value })} aria-label="Buscar pallets" /></div>
         </div>
-        {isLoading ? <Cargando /> : !palets?.length ? f.q ? <div className="hoja vacio"><p>No hay pallets con esa búsqueda.</p></div> : f.estado === 'vendidos' ? <div className="hoja"><Vacio titulo="Todavía no se vendió ningún pallet">Un pallet pasa a vendido cuando se escanea al cargar el camión de una orden de venta.</Vacio></div> : <div className="hoja"><Vacio titulo="No hay pallets en la fábrica" accion={puede('produccion', 2) && { a: '/plastificar', texto: 'Anotar un pallet' }} recorrido="palet">Cada pallet que sale de la plastificadora se anota con "Pallet terminado" y entra acá. Su etiqueta QR la imprime el encargado.</Vacio></div> : (
+        {isLoading ? <Cargando /> : !palets?.length ? f.q ? <div className="hoja vacio"><p>No hay pallets con esa búsqueda.</p></div> : f.estado === 'vendidos' ? <div className="hoja"><Vacio titulo="Todavía no se vendió ningún pallet">Un pallet pasa a vendido cuando se escanea al cargar el camión de una orden de venta.</Vacio></div> : <div className="hoja"><Vacio titulo="No hay pallets en la fábrica" accion={puede('produccion', 2) && { a: '/plastificar', texto: 'Anotar un pallet' }} recorrido="palet">Cada pallet que sale de la plastificadora se anota con "Pallet terminado" y entra acá. Su etiqueta QR sale por la impresora de plastificado.</Vacio></div> : (
           <div className="hoja filas">
             {palets.map((p) => (
               <Link key={p.id} to={`/palets/${p.numero}`} className={`fila${p.anuladoAt ? ' anulada' : ''}`}>

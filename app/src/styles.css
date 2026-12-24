@@ -509,6 +509,30 @@ kbd { font: 600 0.72rem/1 inherit; padding: 3px 6px; border-radius: 6px; border:
 .toast { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); width: min(460px, calc(100vw - 32px)); display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--tinta); color: #fff; box-shadow: var(--sombra-2); text-align: left; border: 0; font: inherit; cursor: pointer; animation: toast-entra 0.22s ease-out; }
 .toast small { display: block; color: #c9d3e3; }
 .toast > svg { color: var(--senal, #f2c230); }
+/* Etiquetas por imprimir: al pie del menú, a la vista en todas las pantallas y sin tapar ningún botón. */
+.aviso-etiquetas { position: sticky; bottom: 0; z-index: 1; display: grid; gap: 8px; flex: none; }
+.estado-etiquetas { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px; margin-top: 8px; border-radius: 12px; background: var(--ok-claro); color: var(--tinta); font-size: 0.875rem; }
+.estado-etiquetas > svg { color: var(--ok); }
+.estado-etiquetas small { display: block; color: var(--tinta-2); font-size: 0.8125rem; line-height: 1.35; }
+.estado-etiquetas > .boton:not(.icono) { grid-column: 1 / -1; min-height: 40px; background: #fff; color: var(--tinta); }
+.estado-etiquetas.mal { background: var(--peligro); color: #fff; }
+.estado-etiquetas.mal :is(small, a, svg), .estado-etiquetas.mal > svg { color: #fff; }
+.estado-etiquetas.nueva { background: var(--tinta); color: #fff; animation: aparece 0.22s ease-out; }
+.estado-etiquetas.nueva small { color: #c9d3e3; }
+.estado-etiquetas.nueva > svg { color: var(--senal); }
+.estado-etiquetas.nueva .boton.icono { margin: -8px -8px 0 0; color: #fff; }
+.estado-etiquetas:is(.mal, .nueva) :focus-visible { outline: 2px solid var(--senal); outline-offset: 2px; }
+body > .aviso-etiquetas { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+@keyframes aparece { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .estado-etiquetas { animation: none !important; } }
+/* Interruptor de iOS sobre un checkbox. */
+.interruptor { cursor: pointer; }
+.interruptor small { display: block; color: var(--tinta-2); font-size: 0.875rem; max-width: 60ch; }
+.interruptor input { appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: #8e8e93; cursor: pointer; transition: background 0.2s; }
+.interruptor input::before { content: ''; display: block; width: 27px; height: 27px; margin: 2px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.interruptor input:checked { background: var(--ok); }
+.interruptor input:checked::before { transform: translateX(20px); }
+.demoradas { margin: 0 16px 12px; }
 @keyframes toast-entra { from { opacity: 0; transform: translate(-50%, 12px); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 @media (max-width: 760px) { .solo-escritorio { display: none; } }
