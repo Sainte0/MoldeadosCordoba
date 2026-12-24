@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import QRCode from 'qrcode';
-import { ArrowLeft, Ban, CheckCircle2, Printer, Truck } from 'lucide-react';
-import { COLOR_CARTON, formatCantidad, LABEL_TURNO, LABEL_VEHICULO, type Turno, type Unidad, type Vehiculo } from '@moldeados/shared/base';
-import { api, nroTicket, useSesion, verFecha, verMomento } from '../api';
+import { Ban, CheckCircle2 } from 'lucide-react';
+import { formatCantidad, LABEL_TURNO, LABEL_VEHICULO, type Turno, type Unidad, type Vehiculo } from '@moldeados/shared/base';
+import { api, nroTicket, useSesion, verDiaHora, verFecha, verMomento } from '../api';
 import { useUrlConNumero } from '../filtros';
-import { useEmpresa } from '../datos';
 import { MapleVista, Muestra } from '../MapleVista';
 import { Aviso, Campo, Cargando, Dialogo, Volver } from '../ui';
 import { Estado } from '../Estado';
+import { BotonEtiqueta, BotonPedirEtiqueta, EtiquetaPalet, SIN_IMPRESORA } from '../EtiquetaPalet';
 
 interface Traza {
   id: string; numero: number; ancho: number; largo: number; alto: number; paquetes: number; vehiculo: Vehiculo | null; destino: string | null; notas: string | null;
@@ -18,6 +17,7 @@ interface Traza {
   lotes: { id: string; numero: number; fecha: string; turno: Turno; maquina: string; paquetes: number; personal: string | null }[] | null;
   venta: { id: string; numero: number; fecha: string; retira: string | null; vehiculo: Vehiculo | null; patente: string | null; cliente: string } | null;
   puedeDespachar: boolean;
+  suelto: boolean; etiquetaPendiente: boolean; etiquetaImpresaAt: string | null; etiquetaImpresaPor: string | null;
   origen: { id: string; nombre: string; unidad: Unidad; real: number; compras: { id: string; numero: number; fecha: string; tipo: string; proveedor: string; cantidad: number }[] }[] | null;
 }
 
@@ -52,16 +52,16 @@ export function PaletDetalle() {
   const recien = !!params.get('nuevo') && !p.anuladoAt;
   const maples = p.paquetes * p.maplesPorPaquete;
 
-  const etiqueta = <EtiquetaPalet p={{ ...p, producido: fechas }} />;
+  const datosEtiqueta = { ...p, producido: fechas };
+  const etiqueta = <EtiquetaPalet p={datosEtiqueta} />;
+  const imprime = puede('etiquetas', 2) && !SIN_IMPRESORA;
 
   // Orden por uso: qué palet es y en qué estado (lo que se busca al escanearlo), qué se puede hacer, de dónde salió,
-  // y la etiqueta al final. Recién armado es al revés: lo primero es imprimir la etiqueta.
+  // y la etiqueta al final. Recién armado, la etiqueta va arriba.
   return (
-    <div className="columna solo-etiqueta detalle-palet" style={{ display: 'grid', gap: 20 }}>
-      {/* Tamaño de hoja solo para esta página: el ticket y el remito imprimen en A4. */}
-      <style>{'@media print { @page { size: 100mm 150mm; margin: 4mm; } }'}</style>
+    <div className="columna detalle-palet" style={{ display: 'grid', gap: 20 }}>
       <Volver a="/palets" texto="Stock de pallets" />
-      {recien && <div className="aviso ok" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><CheckCircle2 size={22} aria-hidden /> Pallet cargado al stock. Imprimí la etiqueta y pegala en el film.</div>}
+      {recien && <div className="aviso ok" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><CheckCircle2 size={22} aria-hidden /> Pallet cargado al stock. {imprime ? 'Imprimí la etiqueta y pegala en el film.' : 'La etiqueta la imprime el encargado.'}</div>}
       {p.anuladoAt && <Aviso>Pallet anulado por {p.anuladoPor}, {verMomento(p.anuladoAt)}: {p.motivoAnulacion}</Aviso>}
 
       <header className="cabeza-detalle">
@@ -73,9 +73,13 @@ export function PaletDetalle() {
         {p.anuladoAt ? <Estado nivel="critico">Anulado</Estado> : vendido ? <span className="marca-texto">Vendido</span> : <Estado nivel="ok">Listo para salir</Estado>}
       </header>
 
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <button className={`boton ${recien || (!vendido && !p.anuladoAt && !p.puedeDespachar) ? 'primario grande' : 'secundario'}`} onClick={() => window.print()}><Printer size={20} aria-hidden /> Imprimir etiqueta</button>
-      </div>
+      {!p.anuladoAt && !p.suelto && (
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          {imprime && <BotonEtiqueta p={datosEtiqueta} texto={p.etiquetaImpresaAt ? 'Reimprimir etiqueta' : 'Imprimir etiqueta'} className={`boton ${recien || p.etiquetaPendiente ? 'primario' : 'secundario'}`} />}
+          {!imprime && !p.etiquetaPendiente && !vendido && puede('produccion', 2) && <BotonPedirEtiqueta id={p.id} texto={p.etiquetaImpresaAt ? 'Pedir de nuevo la etiqueta' : 'Pedir la etiqueta'} />}
+          <span className="chico tenue">{p.etiquetaPendiente ? 'Etiqueta por imprimir.' : p.etiquetaImpresaAt ? `Etiqueta impresa el ${verDiaHora(p.etiquetaImpresaAt)} por ${p.etiquetaImpresaPor}.` : ''}{!imprime && ' La imprime el encargado desde la computadora.'}</span>
+        </div>
+      )}
 
       {recien && <><MapleVista color={p.colorHex} alto={160} />{etiqueta}</>}
 
@@ -147,44 +151,5 @@ export function PaletDetalle() {
         </Dialogo>
       )}
     </div>
-  );
-}
-
-/**
- * La etiqueta que se pega en el film: maple, alto, maples, fecha y hora de carga, número de pallet y un QR único
- * (lleva a la ficha del pallet; la pistola de la zona de carga lee el número de ahí).
- */
-export function EtiquetaPalet({ p, onLista }: {
-  p: { numero: number; codigo: string; variante: string; colorHex: string | null; alto: number; paquetes: number; maplesPorPaquete: number; armadoAt: string; destino?: string | null; producido?: string[] };
-  onLista?: () => void;
-}) {
-  const { data: empresa } = useEmpresa();
-  const [qr, setQr] = useState('');
-  useEffect(() => {
-    QRCode.toString(`${window.location.origin}/palets/${p.numero}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }).then(setQr).catch(() => setQr(''));
-  }, [p.numero]);
-  useEffect(() => { if (qr) onLista?.(); }, [qr]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fechas = p.producido ?? [];
-  return (
-    <article className="etiqueta" aria-label="Etiqueta del pallet">
-      <div className="franja" style={{ background: p.colorHex ?? COLOR_CARTON }} />
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
-        <div>
-          <div className="codigo">{p.codigo}</div>
-          <div>{p.variante} · {p.alto} de alto</div>
-        </div>
-        <img src="/logo.webp" width={44} height={44} alt={empresa?.razonSocial ?? ''} style={{ borderRadius: 8 }} />
-      </div>
-      {qr && <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />}
-      <div className="datos">
-        <div>Pallet<b>{nroTicket(p.numero)}</b></div>
-        <div>Alto<b>{p.alto}</b></div>
-        <div>Maples<b>{(p.paquetes * p.maplesPorPaquete).toLocaleString('es-AR')}</b></div>
-        <div>Cargado<b>{verMomento(p.armadoAt)}</b></div>
-        {fechas.length > 0 && <div>Producido<b>{verFecha(fechas[0]!)}{fechas.length > 1 && fechas[0] !== fechas[fechas.length - 1] ? ` al ${verFecha(fechas[fechas.length - 1]!)}` : ''}</b></div>}
-        {p.destino && <div>Para<b>{p.destino}</b></div>}
-      </div>
-      {empresa && <div className="chico">{empresa.razonSocial} · {[empresa.direccion, empresa.telefono].filter(Boolean).join(' · ')}</div>}
-    </article>
   );
 }

@@ -6,7 +6,7 @@ import { buscar } from '../lib/buscar.js';
 import { matriz, requerir, requerirAlguno, sesion } from '../lib/auth.js';
 import { auditar } from '../lib/auditoria.js';
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '../lib/errors.js';
-import { anularPalet, anularParte, crearPalet, crearParte, horasPorPersona, maquinasConService, stockMaples, trazabilidad } from './produccion.service.js';
+import { anularPalet, anularParte, crearPalet, crearParte, etiquetas, horasPorPersona, maquinasConService, marcarEtiquetaImpresa, pedirEtiqueta, stockMaples, trazabilidad } from './produccion.service.js';
 
 // Máquinas, códigos de maple (variantes) con receta, personal de planta, partes, palets y datos de la empresa.
 // ponytail: los CRUD chicos van con la query en la ruta; la lógica con reglas vive en produccion.service.
@@ -279,6 +279,29 @@ export async function produccionRoutes(app: FastifyInstance): Promise<void> {
     const s = await requerir(db, req, 'produccion', 3);
     if (!uuidOk(req.params.id)) throw new NotFoundError('No encontramos ese palet');
     await anularPalet(db, s.usuarioId, req.params.id, anularSchema.parse(req.body).motivo);
+    return { data: { ok: true } };
+  });
+
+  // ---------- Etiquetas: las imprime el encargado desde la computadora ----------
+  app.get<{ Querystring: { estado?: string } }>('/etiquetas', async (req) => {
+    await requerir(db, req, 'etiquetas', 1);
+    return { data: await etiquetas(db, req.query.estado === 'impresas' ? 'impresas' : 'pendientes') };
+  });
+  // El iPad de la plastificadora: cómo va la etiqueta de cada pallet, y pedirla de nuevo si no salió bien.
+  app.get('/etiquetas/ultimas', async (req) => {
+    await requerir(db, req, 'produccion', 2);
+    return { data: await etiquetas(db, 'ultimas') };
+  });
+  app.post<{ Params: { id: string } }>('/palets/:id/pedir-etiqueta', async (req) => {
+    const s = await requerir(db, req, 'produccion', 2);
+    if (!uuidOk(req.params.id)) throw new NotFoundError('No encontramos ese pallet');
+    await pedirEtiqueta(db, s.usuarioId, req.params.id);
+    return { data: { ok: true } };
+  });
+  app.post<{ Params: { id: string } }>('/palets/:id/etiqueta-impresa', async (req) => {
+    const s = await requerir(db, req, 'etiquetas', 2);
+    if (!uuidOk(req.params.id)) throw new NotFoundError('No encontramos ese pallet');
+    await marcarEtiquetaImpresa(db, s.usuarioId, req.params.id);
     return { data: { ok: true } };
   });
 }

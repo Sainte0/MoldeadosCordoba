@@ -99,7 +99,7 @@ const QUE_HACE: Record<Rol, string> = {
   dueno: 'Ve y hace todo',
   gerente: 'Todo menos el equipo: emite órdenes de venta y anula pallets',
   administracion: 'Ventas, compras, cobros, pagos y egresos',
-  encargado: 'Planta: pallets, carga, materia prima y entrada de cartón',
+  encargado: 'Planta: pallets y sus etiquetas, carga, materia prima y entrada de cartón',
   operario: 'Solo la plastificadora: termina pallets y los carga al stock',
 };
 // "Juan Pérez" → "juan.perez" (sin acentos ni espacios), mientras no lo escriban a mano.

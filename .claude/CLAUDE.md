@@ -27,6 +27,9 @@ en el **mismo VPS que Centrolab y Hassuru**.
 - **Variante de maple:** tamaño (chico MP-1 / grande MP-2) × color (natural o un color). Tiene código y **receta por hora**.
 - **Parte de producción:** fecha + turno (mañana/tarde) + máquina + variante + horas + paquetes de 60.
 - **Palet:** 3 × 2 paquetes por camada × alto (5 a 8). Entra al stock al terminar de plastificarlo (Planta › Plastificadora), sin depender de la producción por turno (esa carga queda escondida, para costos futuros).
+- **Etiqueta del palet:** el iPad no llega a la impresora. Cada palet nuevo deja su etiqueta pendiente; la imprime el encargado
+  desde su PC (Planta › Etiquetas, módulo `etiquetas`) y sale en plastificado; quien carga la puede pedir de nuevo desde el iPad.
+  La medida del rollo (100 × 150 mm) está solo en `ETIQUETA_MM` (`app/src/EtiquetaPalet.tsx`).
 - **Orden de venta:** la emite el gerente (cliente, chofer, renglones maple + alto + cantidad); el mulero escanea cada pallet con la pistola; con el último se cierra sola, registra la venta e imprime por duplicado.
 - **Período de prueba (desde 4/1/2027, `app/src/prueba.ts` → `EN_PRUEBA`):** sin orden de venta, choferes, condición de pago ni
   remito impreso (ocultos, no borrados). El pedido es maple + alto + cantidad de pallets; la encargada abre el pedido y toca

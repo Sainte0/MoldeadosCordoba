@@ -110,6 +110,9 @@ const fmtHora = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short
 export const verFecha = (d: string) => fmtFecha.format(new Date(d + 'T00:00:00Z'));
 /** timestamp → "3 nov, 14:05" en hora Argentina. */
 export const verMomento = (iso: string) => fmtHora.format(new Date(iso));
+const fmtDiaHora = new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
+/** timestamp → "03/11/2026 14:05" en hora Argentina. */
+export const verDiaHora = (iso: string) => fmtDiaHora.format(new Date(iso)).replace(',', '');
 export const nroTicket = (n: number) => String(n).padStart(6, '0');
 
 /** Archivo protegido (comprobante) como URL local para un <img>: el navegador no manda el token en un src. */

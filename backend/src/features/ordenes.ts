@@ -22,7 +22,7 @@ export async function cargarPalletPlastificado(k: Knex, usuarioId: string, i: { 
     if (!v) throw new ValidationError('Ese maple no existe o está desactivado');
     const { ancho, largo } = PALET_DEFAULT;
     // Sin palet_lotes: el stock ya no depende de la producción por turno (esa carga queda para costos, más adelante).
-    const [p] = await trx('palets').insert({ variante_id: v.id, ancho, largo, alto: i.alto, paquetes: ancho * largo * i.alto, usuario_id: usuarioId, notas: 'Plastificadora' }).returning(['id', 'numero']);
+    const [p] = await trx('palets').insert({ variante_id: v.id, ancho, largo, alto: i.alto, paquetes: ancho * largo * i.alto, usuario_id: usuarioId, notas: 'Plastificadora', etiqueta_pendiente: true }).returning(['id', 'numero']);
     await auditar(trx, { usuarioId, accion: 'crear', entidad: 'palet', entidadId: p.id, despues: { ...i, codigo: v.codigo, origen: 'plastificadora' } });
     return p as { id: string; numero: number };
   });

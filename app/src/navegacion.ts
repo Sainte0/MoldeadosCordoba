@@ -1,4 +1,4 @@
-import { ChartColumn, ClipboardList, Coins, Factory, Home, Layers, Receipt, Scale, ScanLine, Settings, ShoppingCart, Truck, Wallet } from 'lucide-react';
+import { ChartColumn, ClipboardList, Coins, Factory, Home, Layers, Printer, Receipt, Scale, ScanLine, Settings, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import type { Modulo } from '@moldeados/shared/base';
 import { EN_PRUEBA } from './prueba';
 
@@ -13,6 +13,7 @@ export const AREAS: Area[] = [
   { texto: 'Planta', icono: Factory, tambien: ['/escanear', '/produccion'], pestanas: [
     { a: '/palets', texto: 'Stock', modulo: 'produccion' },
     { a: '/plastificar', texto: 'Plastificadora', modulo: 'produccion' },
+    { a: '/etiquetas', texto: 'Etiquetas', modulo: 'etiquetas' },
     { a: '/materia-prima', texto: 'Materia prima', modulo: 'materias' },
   ] },
   // En la prueba la orden de venta y los choferes quedan ocultos (prueba.ts); el camión se carga desde el pedido.
@@ -50,11 +51,12 @@ export const enArea = (area: Area, path: string) => [...area.pestanas.map((x) =>
 
 // Las 4 primeras que el rol puede hacer, en orden de frecuencia en planta. El resto está en su área del menú.
 export const TAREAS: { a: string; titulo: string; corto: string; detalle: string; icono: typeof Factory; modulo: Modulo; nivel?: 2 | 3 }[] = [
-  { a: '/plastificar', titulo: 'Pallet terminado', corto: 'Pallet', detalle: 'Salió de la plastificadora: entra al stock con su etiqueta', icono: Layers, modulo: 'produccion' },
+  { a: '/plastificar', titulo: 'Pallet terminado', corto: 'Pallet', detalle: 'Salió de la plastificadora: entra al stock', icono: Layers, modulo: 'produccion' },
   ...(EN_PRUEBA
     ? [{ a: '/pedidos', titulo: 'Cargar camión', corto: 'Carga', detalle: 'Elegí el pedido y escaneá sus pallets', icono: ScanLine, modulo: 'carga' as Modulo }]
     : [{ a: '/ordenes', titulo: 'Cargar camión', corto: 'Carga', detalle: 'Escanear los pallets de una orden', icono: ScanLine, modulo: 'carga' as Modulo },
       { a: '/ordenes/nueva', titulo: 'Orden de venta', corto: 'Orden', detalle: 'Cliente, chofer y qué se lleva', icono: Truck, modulo: 'ventas' as Modulo, nivel: 3 as const }]),
+  { a: '/etiquetas', titulo: 'Etiquetas', corto: 'Etiquetas', detalle: 'Imprimir las de los pallets terminados', icono: Printer, modulo: 'etiquetas' },
   { a: '/dinero/nuevo?tipo=cobro', titulo: 'Pago a cuenta', corto: 'Cobro', detalle: 'Un cliente paga: efectivo, transferencia o cheque', icono: Wallet, modulo: 'cuentas' },
   { a: '/egresos/nuevo', titulo: 'Cargar egreso', corto: 'Egreso', detalle: 'Pagado o pendiente, con foto del comprobante', icono: Coins, modulo: 'gastos' },
   // El cartón también se anota tocándolo en Materia prima (Hoy): por eso va después de cobros y egresos.

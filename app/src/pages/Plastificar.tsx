@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Printer } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { ALTOS_PALET, PALET_DEFAULT } from '@moldeados/shared/base';
-import { api, nroTicket } from '../api';
+import { api, nroTicket, verDiaHora } from '../api';
+import { Estado } from '../Estado';
+import { BotonPedirEtiqueta } from '../EtiquetaPalet';
+import type { EtiquetaFila } from './Etiquetas';
 import { useVariantes } from '../datos';
 import { Muestra } from '../MapleVista';
 import { Aviso, Cabecera, Cargando, Confirmar } from '../ui';
-import { EtiquetaPalet } from './PaletDetalle';
 
 // Tablet de la plastificadora: terminó un pallet → tamaño, color, alto, Confirmar. Botones grandes, nada para tipear.
-// Al confirmar entra al stock y se imprime la etiqueta con el QR. La elección queda puesta para el pallet siguiente.
+// Al confirmar entra al stock y su etiqueta queda pendiente: la imprime el encargado (el iPad no llega a la impresora). La elección queda puesta para el pallet siguiente.
 
 const POR_CAMADA = PALET_DEFAULT.ancho * PALET_DEFAULT.largo;
 
@@ -21,6 +23,7 @@ export const useStockPallets = (enabled = true) => useQuery({ queryKey: ['stock-
 export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
   const qc = useQueryClient();
   const { data: variantes, isLoading } = useVariantes();
+  const { data: etiquetas } = useQuery({ queryKey: ['etiquetas', 'ultimas'], queryFn: () => api<EtiquetaFila[]>('/etiquetas/ultimas'), refetchInterval: 5000 });
   // La última elección queda puesta (también si se recarga la tablet): el pallet siguiente suele ser igual.
   const previa = (() => { try { return JSON.parse(localStorage.getItem('moldeados:plastificar') ?? 'null') as { tamano: 'chico' | 'grande'; color: string; alto: number } | null; } catch { return null; } })();
   const [tamano, setTamano] = useState<'chico' | 'grande' | null>(previa?.tamano ?? null);
@@ -29,7 +32,7 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
   const [guardando, setGuardando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ultimo, setUltimo] = useState<{ numero: number; codigo: string; variante: string; colorHex: string | null; alto: number; paquetes: number; maplesPorPaquete: number; armadoAt: string; imprimir: boolean } | null>(null);
+  const [ultimo, setUltimo] = useState<{ numero: number; codigo: string; alto: number } | null>(null);
 
   if (isLoading) return <Cargando />;
   const activas = (variantes ?? []).filter((v) => v.activo);
@@ -43,17 +46,17 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
     try {
       const p = await api<{ id: string; numero: number }>('/palets/plastificado', { method: 'POST', body: { varianteId: variante.id, alto } });
       try { localStorage.setItem('moldeados:plastificar', JSON.stringify({ tamano, color, alto })); } catch { /* sin almacenamiento */ }
-      setUltimo({ numero: p.numero, codigo: variante.codigo, variante: variante.nombre, colorHex: variante.colorHex, alto, paquetes, maplesPorPaquete: variante.maplesPorPaquete, armadoAt: new Date().toISOString(), imprimir: true });
+      setUltimo({ numero: p.numero, codigo: variante.codigo, alto });
       void qc.invalidateQueries({ queryKey: ['stock-palets'] });
       void qc.invalidateQueries({ queryKey: ['palets'] });
+      void qc.invalidateQueries({ queryKey: ['etiquetas'] });
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo cargar el pallet'); }
     setGuardando(false);
   };
 
   return (
-    <div className="ancho plastificar solo-etiqueta">
-      <style>{'@media print { @page { size: 100mm 150mm; margin: 4mm; } }'}</style>
-      <Cabecera titulo="Pallet terminado" bajada="Tocá tamaño, color y alto, y confirmá. Entra al stock y sale la etiqueta." />
+    <div className="ancho plastificar">
+      <Cabecera titulo="Pallet terminado" bajada="Tocá tamaño, color y alto, y confirmá. Entra al stock y la etiqueta la imprime el encargado." />
 
       <section className="tecla-grupo" aria-label="Tamaño">
         <h3>1 · Tamaño</h3>
@@ -89,7 +92,7 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
 
       {/* Doble seguridad: lo que se va a cargar, en grande, antes de que entre al stock. */}
       {confirmando && variante && alto && (
-        <Confirmar titulo="¿Cargar este pallet?" texto="Sí, cargar e imprimir" onSi={confirmar} onNo={() => setConfirmando(false)}>
+        <Confirmar titulo="¿Cargar este pallet?" texto="Sí, cargar" onSi={confirmar} onNo={() => setConfirmando(false)}>
           <div className="confirmar-pallet">
             <Muestra color={variante.colorHex} grande />
             <div><b>{variante.codigo} de {alto}</b><span>{variante.nombre} · {paquetes} paquetes · {(paquetes * variante.maplesPorPaquete).toLocaleString('es-AR')} maples</span></div>
@@ -101,17 +104,27 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
           <div className="aviso ok" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <CheckCircle2 size={22} aria-hidden /> Pallet {nroTicket(ultimo.numero)} en stock: {ultimo.codigo} de {ultimo.alto}.
           </div>
-          <div className="acciones">
-            <button type="button" className="boton secundario" onClick={() => window.print()}><Printer size={18} aria-hidden /> Reimprimir etiqueta</button>
-            {!soloPallet && <Link to={`/palets/${ultimo.numero}`} className="boton fantasma">Ver pallet</Link>}
-          </div>
+          <p>La etiqueta la imprime el encargado y sale por la impresora de acá. Fijate que diga <b>{nroTicket(ultimo.numero)}</b> y pegala en el film.</p>
+          {!soloPallet && <div className="acciones"><Link to={`/palets/${ultimo.numero}`} className="boton fantasma">Ver pallet</Link></div>}
         </section>
       )}
-      {/* Solo se ve al imprimir: la etiqueta del último pallet (se imprime sola apenas está el QR). */}
-      {ultimo && (
-        <div className="etiqueta-al-pie solo-impresion">
-          <EtiquetaPalet p={ultimo} onLista={() => { if (ultimo.imprimir) { setUltimo({ ...ultimo, imprimir: false }); setTimeout(() => window.print(), 50); } }} />
-        </div>
+      {/* Quien carga está al lado de la impresora: ve cómo va cada etiqueta y, si no salió bien, la pide de nuevo. */}
+      {!!etiquetas?.length && (
+        <section className="hoja" aria-label="Etiquetas de los últimos pallets">
+          <div className="fila"><div><h3>Etiquetas de los últimos pallets</h3><span className="chico tenue">¿No salió o salió mal? Pedila de nuevo.</span></div></div>
+          {etiquetas.map((e) => (
+            <div key={e.id} className="fila">
+              <div className="con-muestra">
+                <Muestra color={e.colorHex} />
+                <div>
+                  <div className="principal">N.º {nroTicket(e.numero)} · {e.codigo} de {e.alto}</div>
+                  <div className="chico tenue">{e.pendiente ? (e.impresaAt ? 'Pedida de nuevo al encargado' : 'Esperando que la imprima el encargado') : `Impresa el ${verDiaHora(e.impresaAt!)}`}</div>
+                </div>
+              </div>
+              {e.pendiente ? <Estado nivel="atencion">Pendiente</Estado> : <div className="etiqueta-acciones"><Estado nivel="ok">Impresa</Estado><BotonPedirEtiqueta id={e.id} texto="Pedir de nuevo" /></div>}
+            </div>
+          ))}
+        </section>
       )}
     </div>
   );

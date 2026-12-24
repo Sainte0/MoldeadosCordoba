@@ -37,6 +37,7 @@ const Palets = cargar(() => import('./pages/Palets').then((m) => ({ default: m.P
 const NuevoPalet = cargar(() => import('./pages/NuevoPalet').then((m) => ({ default: m.NuevoPalet })));
 const Escanear = cargar(() => import('./pages/Escanear').then((m) => ({ default: m.Escanear })));
 const PaletDetalle = cargar(() => import('./pages/PaletDetalle').then((m) => ({ default: m.PaletDetalle })));
+const Etiquetas = cargar(() => import('./pages/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Maples = cargar(() => import('./pages/Maples').then((m) => ({ default: m.Maples })));
 const Ventas = cargar(() => import('./pages/Ventas').then((m) => ({ default: m.Ventas })));
 const VentaDetalle = cargar(() => import('./pages/VentaDetalle').then((m) => ({ default: m.VentaDetalle })));
@@ -248,6 +249,7 @@ export function App() {
           {p('produccion') && <Route path="/palets" element={<Palets />} />}
           {p('produccion', 2) && <Route path="/palets/nuevo" element={<NuevoPalet />} />}
           {p('produccion', 2) && <Route path="/plastificar" element={<Plastificar />} />}
+          {p('etiquetas') && <Route path="/etiquetas" element={<Etiquetas />} />}
           {/* Período de prueba: sin orden de venta; las cargas se abren desde el pedido (prueba.ts). */}
           {(p('ventas') || p('carga')) && <Route path="/ordenes" element={EN_PRUEBA ? <Navigate to="/pedidos" replace /> : <Ordenes />} />}
           {!EN_PRUEBA && p('ventas', 3) && <Route path="/ordenes/nueva" element={<NuevaOrden />} />}
