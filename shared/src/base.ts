@@ -296,3 +296,16 @@ export function ocurrencias(r: { fecha: string; repetir: Repeticion }, desde: st
 
 /** Cliente donde quedan las ventas de la planilla que no tienen nombre. No es un cliente real: no entra en "Para vender". */
 export const CLIENTE_SIN_NOMBRE = 'Clientes sin nombre (planilla)';
+
+// ---------- Aviso de etiquetas nuevas ----------
+
+/** Un pedido de impresión: el pallet más su última impresión. Si la piden de nuevo cambia, aunque el pallet sea el mismo. */
+export const claveEtiqueta = (e: { id: string; impresaAt: string | null }) => `${e.id}:${e.impresaAt ?? ''}`;
+
+/** Las que hay que avisar. `vistas` null = primera carga: lo que ya estaba pendiente no se avisa. */
+export function etiquetasNuevas<T extends { id: string; impresaAt: string | null }>(vistas: ReadonlySet<string> | null, lista: T[]): { nuevas: T[]; vistas: Set<string> } {
+  return {
+    nuevas: vistas ? lista.filter((e) => !vistas.has(claveEtiqueta(e))) : [],
+    vistas: new Set([...(vistas ?? []), ...lista.map(claveEtiqueta)]),
+  };
+}

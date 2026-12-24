@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, LogIn, Mail } from 'lucide-react';
 import { api, useSesion } from '../api';
+import { EtiquetasDetenidas } from '../AvisoEtiquetas';
 import { Aviso, Campo, Entrada } from '../ui';
 
 const Maple3D = lazy(() => import('../Maple3D'));
@@ -111,6 +112,7 @@ export function Login() {
                 <h1>{saludo()}</h1>
                 <p className="tenue">Entrá con tu usuario y tu contraseña.</p>
               </div>
+              <EtiquetasDetenidas>Esta computadora las imprime sola, pero se cerró la sesión. Entrá para que vuelvan a salir.</EtiquetasDetenidas>
               <Campo etiqueta="Usuario">
                 <Entrada value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus={!recordado} />
               </Campo>

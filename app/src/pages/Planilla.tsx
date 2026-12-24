@@ -6,7 +6,7 @@ import { ALTOS_PALET, formatPesos } from '@moldeados/shared/base';
 import { api, hoy, nroTicket, useSesion, verFecha, verMomento } from '../api';
 import { Muestra } from '../MapleVista';
 import { QueEs, Vacio } from '../ui';
-import type { EtiquetaFila } from './Etiquetas';
+import { PENDIENTES, useImprime } from '../AvisoEtiquetas';
 import { porMaple, type StockPallet } from './Plastificar';
 import { EN_PRUEBA } from '../prueba';
 
@@ -36,7 +36,8 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
   const { data: ordenes } = useQuery({ queryKey: ['ordenes', 'abierta'], queryFn: () => api<OrdenAbierta[]>('/ordenes?estado=abierta'), enabled: verOrdenes && !EN_PRUEBA, refetchInterval: 15_000 });
   // Período de prueba: lo que espera camión son los pedidos (se cargan desde el pedido, sin orden de venta).
   const { data: pedidos } = useQuery({ queryKey: ['pedidos', 'abierto', ''], queryFn: () => api<PedidoAbierto[]>('/pedidos?estado=abierto&q='), enabled: verOrdenes && EN_PRUEBA, refetchInterval: 15_000 });
-  const { data: etiquetas } = useQuery({ queryKey: ['etiquetas', 'pendientes'], queryFn: () => api<EtiquetaFila[]>('/etiquetas?estado=pendientes'), enabled: puede('etiquetas', 2), refetchInterval: 15_000 });
+  const imprime = useImprime();
+  const { data: etiquetas } = useQuery({ ...PENDIENTES, enabled: puede('etiquetas', 2), refetchInterval: imprime ? false : 15_000 }); // si imprime, la repite AvisoEtiquetas
   if (!dia) return null;
   const vendido = dia.ventas.reduce((a, v) => a + v.total, 0);
   // Una orden Mixta son dos ventas con los mismos pallets: se cuentan una vez.
@@ -96,7 +97,7 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
 
       {puede('produccion') && (
         <section className="hoja">
-          <div className="fila"><div><h3 className="con-que-es">{esHoy ? 'Pallets de hoy' : `Pallets del ${verFecha(fecha)}`}<QueEs titulo="Pallets de hoy" guias={['palet']} texto="Cada pallet que se termina de plastificar se anota en la Plastificadora (Pallet terminado): entra al stock y su etiqueta con QR la imprime el encargado. Acá ves los que se anotaron hoy." /></h3><span className="chico tenue">{dia.pallets.length ? `${pallets(dia.pallets.length)} · ${dia.pallets.reduce((a, p) => a + p.maples, 0).toLocaleString('es-AR')} maples` : 'Cada pallet que se termina de plastificar se anota acá'}</span></div></div>
+          <div className="fila"><div><h3 className="con-que-es">{esHoy ? 'Pallets de hoy' : `Pallets del ${verFecha(fecha)}`}<QueEs titulo="Pallets de hoy" guias={['palet']} texto="Cada pallet que se termina de plastificar se anota en la Plastificadora (Pallet terminado): entra al stock y su etiqueta con QR sale por la impresora de plastificado. Acá ves los que se anotaron hoy." /></h3><span className="chico tenue">{dia.pallets.length ? `${pallets(dia.pallets.length)} · ${dia.pallets.reduce((a, p) => a + p.maples, 0).toLocaleString('es-AR')} maples` : 'Cada pallet que se termina de plastificar se anota acá'}</span></div></div>
           {dia.pallets.slice(0, todos ? undefined : 3).map((p) => (
             <Link key={p.id} to={`/palets/${p.numero}`} className="fila">
               <span className="con-muestra"><Muestra color={p.colorHex} /> <span><span className="principal">{p.codigo} de {p.alto}</span><br /><span className="chico tenue">N.º {nroTicket(p.numero)} · {hora(p.cargadoAt)}</span></span></span>
@@ -105,7 +106,7 @@ export function PlanillaDia({ fecha }: { fecha: string }) {
           {dia.pallets.length > 3 && !todos && <button type="button" className="fila mostrar-mas" onClick={() => setTodos(true)}>Ver los {dia.pallets.length} de hoy</button>}
           {!dia.pallets.length && (
             <Vacio titulo={`Todavía no se anotó ningún pallet${esHoy ? ' hoy' : ''}`} accion={esHoy && puede('produccion', 2) && { a: '/plastificar', texto: 'Anotar un pallet' }} recorrido="palet">
-              Cuando un pallet sale de la plastificadora, se anota con "Pallet terminado": tamaño, color y alto. Entra al stock y el encargado imprime la etiqueta con el QR para pegar en el film.
+              Cuando un pallet sale de la plastificadora, se anota con "Pallet terminado": tamaño, color y alto. Entra al stock y sale la etiqueta con el QR para pegar en el film.
             </Vacio>
           )}
         </section>

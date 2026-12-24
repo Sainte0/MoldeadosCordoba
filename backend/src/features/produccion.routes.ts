@@ -304,4 +304,10 @@ export async function produccionRoutes(app: FastifyInstance): Promise<void> {
     await marcarEtiquetaImpresa(db, s.usuarioId, req.params.id);
     return { data: { ok: true } };
   });
+  // Antes de imprimir una pendiente: solo imprime quien recibe tomada = true.
+  app.post<{ Params: { id: string } }>('/palets/:id/tomar-etiqueta', async (req) => {
+    const s = await requerir(db, req, 'etiquetas', 2);
+    if (!uuidOk(req.params.id)) throw new NotFoundError('No encontramos ese pallet');
+    return { data: { tomada: await marcarEtiquetaImpresa(db, s.usuarioId, req.params.id, true) } };
+  });
 }

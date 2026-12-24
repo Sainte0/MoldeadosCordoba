@@ -56,6 +56,28 @@ describe('etiquetas por imprimir (moldeados_test)', () => {
     expect((await pedir(op, 'POST', `/palets/${a.id}/pedir-etiqueta`)).status).toBe(403);
   });
 
+  it('dos computadoras la toman a la vez: solo una la imprime, y pedida de nuevo se vuelve a tomar', async () => {
+    const a = await pallet();
+    const tomar = () => Promise.all(Array.from({ length: 6 }, () => pedir(enc, 'POST', `/palets/${a.id}/tomar-etiqueta`)));
+    const tomadas = (rs: { data: { tomada: boolean } }[]) => rs.filter((r) => r.data.tomada).length;
+    expect((await pedir(op, 'POST', `/palets/${a.id}/tomar-etiqueta`)).status).toBe(403);
+    expect(tomadas(await tomar())).toBe(1);
+    expect(await numeros('pendientes')).toEqual([]);
+    await pedir(op, 'POST', `/palets/${a.id}/pedir-etiqueta`);
+    expect(tomadas(await tomar())).toBe(1);
+    expect(await db('auditoria').where({ entidad_id: a.id }).whereIn('motivo', ['Etiqueta impresa', 'Etiqueta reimpresa'])).toHaveLength(2);
+  });
+
+  it('el iPad sabe si la etiqueta espera hace más de un minuto', async () => {
+    const a = await pallet();
+    const demorada = async () => (await pedir(op, 'GET', '/etiquetas/ultimas')).data[0].demorada;
+    expect(await demorada()).toBe(false);
+    await db('palets').where({ id: a.id }).update({ updated_at: db.raw("now() - interval '61 seconds'") });
+    expect(await demorada()).toBe(true);
+    await pedir(enc, 'POST', `/palets/${a.id}/tomar-etiqueta`);
+    expect(await demorada()).toBe(false);
+  });
+
   it('los pallets de antes no aparecen, y un anulado sale de la lista y no se marca', async () => {
     await db('palets').insert({ variante_id: v, ancho: 3, largo: 2, alto: 7, paquetes: 42, usuario_id: op }); // como quedan los existentes al migrar
     const a = await pallet();

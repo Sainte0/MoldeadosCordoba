@@ -12,7 +12,7 @@ import { Muestra } from '../MapleVista';
 import { Aviso, Cabecera, Cargando, Confirmar } from '../ui';
 
 // Tablet de la plastificadora: terminó un pallet → tamaño, color, alto, Confirmar. Botones grandes, nada para tipear.
-// Al confirmar entra al stock y su etiqueta queda pendiente: la imprime el encargado (el iPad no llega a la impresora). La elección queda puesta para el pallet siguiente.
+// Al confirmar entra al stock y su etiqueta queda pendiente: la imprime la computadora (el iPad no llega a la impresora). La elección queda puesta para el pallet siguiente.
 
 const POR_CAMADA = PALET_DEFAULT.ancho * PALET_DEFAULT.largo;
 
@@ -56,7 +56,7 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
 
   return (
     <div className="ancho plastificar">
-      <Cabecera titulo="Pallet terminado" bajada="Tocá tamaño, color y alto, y confirmá. Entra al stock y la etiqueta la imprime el encargado." />
+      <Cabecera titulo="Pallet terminado" bajada="Tocá tamaño, color y alto, y confirmá. Entra al stock y la etiqueta sale por la impresora de acá." />
 
       <section className="tecla-grupo" aria-label="Tamaño">
         <h3>1 · Tamaño</h3>
@@ -104,7 +104,7 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
           <div className="aviso ok" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <CheckCircle2 size={22} aria-hidden /> Pallet {nroTicket(ultimo.numero)} en stock: {ultimo.codigo} de {ultimo.alto}.
           </div>
-          <p>La etiqueta la imprime el encargado y sale por la impresora de acá. Fijate que diga <b>{nroTicket(ultimo.numero)}</b> y pegala en el film.</p>
+          <p>La etiqueta sale por la impresora de acá. Fijate que diga <b>{nroTicket(ultimo.numero)}</b> y pegala en el film.</p>
           {!soloPallet && <div className="acciones"><Link to={`/palets/${ultimo.numero}`} className="boton fantasma">Ver pallet</Link></div>}
         </section>
       )}
@@ -112,13 +112,14 @@ export function Plastificar({ soloPallet = false }: { soloPallet?: boolean }) {
       {!!etiquetas?.length && (
         <section className="hoja" aria-label="Etiquetas de los últimos pallets">
           <div className="fila"><div><h3>Etiquetas de los últimos pallets</h3><span className="chico tenue">¿No salió o salió mal? Pedila de nuevo.</span></div></div>
+          {etiquetas.some((e) => e.demorada) && <div className="aviso alerta demoradas" role="status">Hay etiquetas que todavía no salieron. Fijate que la computadora esté prendida, con el sistema abierto. Cuando vuelva, salen solas.</div>}
           {etiquetas.map((e) => (
             <div key={e.id} className="fila">
               <div className="con-muestra">
                 <Muestra color={e.colorHex} />
                 <div>
                   <div className="principal">N.º {nroTicket(e.numero)} · {e.codigo} de {e.alto}</div>
-                  <div className="chico tenue">{e.pendiente ? (e.impresaAt ? 'Pedida de nuevo al encargado' : 'Esperando que la imprima el encargado') : `Impresa el ${verDiaHora(e.impresaAt!)}`}</div>
+                  <div className="chico tenue">{e.pendiente ? (e.demorada ? 'Hace más de un minuto que espera' : e.impresaAt ? 'Pedida de nuevo: sale por la impresora de acá' : 'Sale por la impresora de acá') : `Impresa el ${verDiaHora(e.impresaAt!)}`}</div>
                 </div>
               </div>
               {e.pendiente ? <Estado nivel="atencion">Pendiente</Estado> : <div className="etiqueta-acciones"><Estado nivel="ok">Impresa</Estado><BotonPedirEtiqueta id={e.id} texto="Pedir de nuevo" /></div>}
