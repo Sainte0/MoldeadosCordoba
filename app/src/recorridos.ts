@@ -26,7 +26,10 @@ export const RECORRIDOS: Record<string, PasoRecorrido[]> = {
   ],
   palet: [
     { ruta: '/plastificar', en: '.tecla-grupo', texto: 'Tocá tamaño, color y alto. Botones grandes, nada para escribir.' },
-    { en: '.tecla-confirmar', texto: 'Confirmar: el pallet entra al stock y sale la etiqueta con su QR para pegar en el film.' },
+    { en: '.tecla-confirmar', texto: 'Confirmar: el pallet entra al stock y su etiqueta le aparece al encargado para imprimir.' },
+  ],
+  etiquetas: [
+    { ruta: '/etiquetas', en: '.hoja', texto: 'Las etiquetas de los pallets terminados aparecen acá solas. Tocá Imprimir: sale en la impresora de plastificado y pasa a Impresas.' },
   ],
   pedidos: [
     { ruta: '/pedidos/nuevo', en: '.paso-cuerpo', texto: 'Elegí el cliente que encarga. Si es nuevo, con el nombre alcanza.' },

@@ -136,17 +136,28 @@ const TODAS: Guia[] = [
   },
 
   {
-    id: 'palet', area: 'Planta', titulo: 'Pallet terminado: cargarlo al stock e imprimir su etiqueta', pantallas: ['/palets', '/plastificar'],
+    id: 'palet', area: 'Planta', titulo: 'Pallet terminado: cargarlo al stock', pantallas: ['/palets', '/plastificar'],
     palabras: 'palet pallet etiqueta qr imprimir plastificar plastificadora film tablet alto stock terminado',
     pasos: [
       'En la tablet de la plastificadora, cuando terminás de plastificar un pallet, abrí Planta › Plastificadora (o "Pallet terminado" en Hoy).',
-      'Tocá 1) el tamaño (chico o grande), 2) el color (natural o rojo), 3) el alto (5, 6, 7 u 8) y 4) Confirmar. Te muestra en grande qué vas a cargar: "Sí, cargar e imprimir". No hay nada para escribir.',
-      'El pallet entra al stock en el momento y sale la etiqueta con su QR, el maple, el alto, los maples, la fecha y hora y el número de pallet. Pegala en el film.',
+      'Tocá 1) el tamaño (chico o grande), 2) el color (natural o rojo), 3) el alto (5, 6, 7 u 8) y 4) Confirmar. Te muestra en grande qué vas a cargar: "Sí, cargar". No hay nada para escribir.',
+      'El pallet entra al stock en el momento y su etiqueta le aparece al encargado, que la imprime desde la computadora. Sale por la impresora de plastificado: buscala por el número de pallet y pegala en el film.',
       'La elección queda puesta: si el siguiente es igual, solo tocás Confirmar.',
       'Cuentas: 1 paquete = 60 maples, cada camada son 6 paquetes (3 × 2). Un pallet de 7 = 42 paquetes = 2.520 maples.',
-      'Si la etiqueta no salió o se rompió, tocá "Reimprimir etiqueta" (o abrí el pallet y "Imprimir etiqueta").',
+      'Abajo ves si cada etiqueta está pendiente o impresa. Si no salió, salió mal o se rompió, tocá "Pedir de nuevo": le vuelve a aparecer al encargado.',
       'Si un pallet se cargó por error, abrilo y tocá "Anular este pallet" (al pie). Solo lo pueden hacer el gerente o el dueño.',
       'En Planta › Stock de pallets ves lo que hay por tipo y alto.',
+    ],
+  },
+  {
+    id: 'etiquetas', area: 'Planta', titulo: 'Imprimir las etiquetas de los pallets', pantallas: ['/etiquetas'],
+    palabras: 'etiqueta qr imprimir reimprimir impresora pendiente encargado computadora rollo',
+    pasos: [
+      'En la computadora, abrí Planta › Etiquetas. Cada pallet que se termina aparece ahí solo, sin recargar.',
+      'Tocá "Imprimir" y elegí la impresora de etiquetas. Sale en plastificado y pasa a Impresas.',
+      'Si en plastificado no salió bien, la piden de nuevo desde el iPad y te vuelve a aparecer en la lista.',
+      'Para volver a imprimir una (se rompió o se perdió), buscala en "Impresas" y tocá "Reimprimir". También podés abrir el pallet y hacerlo desde ahí.',
+      'Desde el iPad o el teléfono se ve la lista, pero no se imprime.',
     ],
   },
 

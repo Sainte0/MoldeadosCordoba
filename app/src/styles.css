@@ -332,13 +332,27 @@ a.tile-link:hover { border-color: var(--linea-fuerte); }
 .contador button { min-height: 56px; border-radius: var(--radio-s); border: 1px solid var(--linea-fuerte); background: var(--superficie); font-size: 1.5rem; cursor: pointer; box-shadow: var(--sombra-1); }
 .contador .cifra { text-align: center; font-size: 2rem; }
 
-/* Etiqueta del palet: 100 × 150 mm al imprimir, para pegar en el film. */
-.etiqueta { background: #fff; border: 1px solid var(--tinta); border-radius: var(--radio-s); padding: 20px; display: grid; gap: 14px; max-width: 420px; color: #000; }
-.etiqueta .franja { height: 14px; border-radius: 4px; }
-.etiqueta .codigo { font-variation-settings: 'wdth' 62; font-weight: 800; font-size: 3rem; line-height: 0.9; }
-.etiqueta .qr svg { width: 100%; height: auto; display: block; }
-.etiqueta .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 0.95rem; }
-.etiqueta .datos b { display: block; font-size: 1.2rem; }
+/* Etiqueta del palet, para pegar en el film. La medida sale de ETIQUETA_MM (EtiquetaPalet.tsx). Todo se mide en --u, una
+   parte del tamaño de la etiqueta: con cualquier rollo entra igual. Los textos tienen tope de renglones y el QR usa el
+   lugar que queda, así el contenido nunca pasa del alto. */
+.etiqueta { container-type: size; width: 100%; max-width: 360px; overflow: hidden; background: #fff; color: #000; border: 1px solid var(--tinta); border-radius: var(--radio-s); }
+.etiqueta-cuerpo { --u: min(1cqw, 0.667cqh); height: 100%; box-sizing: border-box; padding: calc(4 * var(--u)); display: flex; flex-direction: column; gap: calc(2.5 * var(--u)); font-size: calc(3.6 * var(--u)); line-height: 1.2; }
+.etiqueta-cuerpo > * { flex: none; }
+.etiqueta .franja { height: calc(3 * var(--u)); border-radius: calc(1 * var(--u)); }
+.etiqueta-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: calc(3 * var(--u)); }
+.etiqueta-cabeza img { width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: calc(2 * var(--u)); }
+.etiqueta .codigo { font-weight: 800; font-size: calc(11 * var(--u)); line-height: 1; overflow-wrap: anywhere; }
+.etiqueta .codigo.largo { font-size: calc(5.5 * var(--u)); }
+.etiqueta .nombre, .etiqueta .empresa, .etiqueta .entero b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.etiqueta .qr { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; align-items: center; }
+.etiqueta .qr svg { width: 100%; height: 100%; max-height: calc(66 * var(--u)); display: block; }
+.etiqueta .datos { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.5 * var(--u)) calc(4 * var(--u)); }
+.etiqueta .datos .entero { grid-column: 1 / -1; }
+.etiqueta .datos b { font-size: calc(5 * var(--u)); }
+.etiqueta .datos > :not(.entero) b { display: block; }
+.etiqueta .empresa { font-size: calc(3 * var(--u)); }
+.hoja-etiqueta { display: none; }
+.etiqueta-acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
 
 /* ---------- Escáner de QR ---------- */
 .escaner { position: relative; border-radius: var(--radio-m); overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 55dvh; width: 100%; }
@@ -357,8 +371,11 @@ a.tile-link:hover { border-color: var(--linea-fuerte); }
   .ticket { border: 0; box-shadow: none; }
 }
 @media print {
-  .solo-etiqueta > :not(.etiqueta):not(.etiqueta-al-pie), .etiqueta-al-pie > h3 { display: none !important; }
-  .etiqueta { border: 0; max-width: none; padding: 0; }
+  /* Imprimiendo una etiqueta: solo ella, sin nada de la app (ni el alto mínimo de la pantalla, que abría otra hoja). */
+  body:has(> .hoja-etiqueta) { min-height: 0; }
+  body:has(> .hoja-etiqueta) > :not(.hoja-etiqueta) { display: none !important; }
+  .hoja-etiqueta { display: block; }
+  .hoja-etiqueta .etiqueta { border: 0; border-radius: 0; max-width: none; aspect-ratio: auto !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -502,7 +519,6 @@ kbd { font: 600 0.72rem/1 inherit; padding: 3px 6px; border-radius: 6px; border:
 .cabeza-detalle p { margin-top: 4px; }
 @media (max-width: 520px) { .cabeza-detalle { grid-template-columns: auto 1fr; } .cabeza-detalle > :nth-child(3) { grid-column: 1 / -1; justify-self: start; } }
 .etiqueta-al-pie { display: grid; gap: 12px; }
-.etiqueta-al-pie .etiqueta { max-width: 360px; }
 .fila-buscar { display: flex; gap: 6px; align-items: center; }
 .fila-buscar .abrir-buscador { flex: 1; min-width: 0; }
 .ico-detalle { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accion-suave); color: var(--accion); }
@@ -918,8 +934,6 @@ a.fila:active, button.fila:active { background: #ececf0; }
 .tecla.numero { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
 .tecla[aria-pressed='true'] { background: var(--accion); color: #fff; }
 .tecla-confirmar { min-height: 84px; font-size: 1.35rem; border-radius: 18px; width: 100%; }
-.solo-impresion { display: none; }
-@media print { .solo-impresion { display: block; } .plastificar .solo-impresion .etiqueta { display: grid; } }
 
 /* Orden: renglones maple + alto + cantidad. */
 .renglon-orden { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 8px; align-items: center; }

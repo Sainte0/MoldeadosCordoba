@@ -98,7 +98,7 @@ export async function armarPalet(trx: Knex.Transaction, usuarioId: string, i: Pa
     if (disponibles < paquetes) throw new ConflictError(`${suelto ? 'Se piden' : 'Para este palet hacen falta'} ${paquetes} paquetes de ${v.nombre} y hay ${disponibles} sueltos (sin armar en palets).`);
 
     const [palet] = await trx('palets')
-      .insert({ variante_id: v.id, ancho: i.ancho, largo: i.largo, alto: i.alto, paquetes, vehiculo: i.vehiculo, destino: i.destino, notas: i.notas, usuario_id: usuarioId, suelto })
+      .insert({ variante_id: v.id, ancho: i.ancho, largo: i.largo, alto: i.alto, paquetes, vehiculo: i.vehiculo, destino: i.destino, notas: i.notas, usuario_id: usuarioId, suelto, etiqueta_pendiente: !suelto })
       .returning(['id', 'numero']);
     let falta = paquetes;
     const asignados: { palet_id: string; parte_id: string; paquetes: number }[] = [];
@@ -124,6 +124,52 @@ export async function anularPalet(db: Knex, usuarioId: string, paletId: string, 
     if (enOrden) throw new ConflictError(`Este pallet está cargado en la orden ${String(enOrden.numero).padStart(6, '0')}. Cancelá la orden o cerrala primero.`);
     await trx('palets').where({ id: p.id }).update({ anulado_at: trx.fn.now(), anulado_por: usuarioId, motivo_anulacion: motivo, updated_at: trx.fn.now() });
     await auditar(trx, { usuarioId, accion: 'anular', entidad: 'palet', entidadId: p.id, motivo });
+  });
+}
+
+// ---------- Etiquetas ----------
+
+/**
+ * Etiquetas por imprimir (la más vieja primero), las últimas impresas, o las de los últimos pallets cargados con su estado
+ * (lo que mira el iPad de la plastificadora). Un pallet anulado o ya vendido no la necesita.
+ */
+export function etiquetas(db: Knex, estado: 'pendientes' | 'impresas' | 'ultimas') {
+  return db('palets as pa').join('variantes as v', 'v.id', 'pa.variante_id').leftJoin('usuarios as ui', 'ui.id', 'pa.etiqueta_impresa_por')
+    .whereNull('pa.anulado_at')
+    .modify((qb) => {
+      if (estado === 'pendientes') qb.where('pa.etiqueta_pendiente', true).whereNull('pa.venta_id').orderBy('pa.numero').limit(200);
+      else if (estado === 'ultimas') qb.whereNull('pa.venta_id').where((w) => w.where('pa.etiqueta_pendiente', true).orWhereNotNull('pa.etiqueta_impresa_at')).orderBy('pa.numero', 'desc').limit(20);
+      else qb.where('pa.etiqueta_pendiente', false).whereNotNull('pa.etiqueta_impresa_at').orderBy('pa.etiqueta_impresa_at', 'desc').limit(50);
+    })
+    .select('pa.id', 'pa.numero', 'pa.alto', 'pa.paquetes', 'pa.destino', 'pa.created_at as armadoAt', 'pa.etiqueta_pendiente as pendiente', 'pa.etiqueta_impresa_at as impresaAt', 'ui.nombre as impresaPor',
+      'v.codigo', 'v.nombre as variante', 'v.color_hex as colorHex', 'v.maples_por_paquete as maplesPorPaquete',
+      db.raw("(select array_agg(to_char(p.fecha, 'YYYY-MM-DD') order by p.fecha) from palet_lotes l join partes p on p.id = l.parte_id where l.palet_id = pa.id) as producido"));
+}
+
+async function paletConEtiqueta(trx: Knex.Transaction, paletId: string) {
+  const p = await trx('palets').where({ id: paletId }).forUpdate().first('id', 'anulado_at', 'suelto', 'etiqueta_pendiente', 'etiqueta_impresa_at');
+  if (!p) throw new NotFoundError('No encontramos ese pallet');
+  if (p.anulado_at) throw new ConflictError('Este pallet está anulado: su etiqueta no vale. No la pegues.');
+  if (p.suelto) throw new ConflictError('Los paquetes sueltos no llevan etiqueta');
+  return p;
+}
+
+/** El encargado la mandó a imprimir. Reimprimir pasa por acá también: queda la última, y todas en la auditoría. */
+export async function marcarEtiquetaImpresa(db: Knex, usuarioId: string, paletId: string): Promise<void> {
+  await db.transaction(async (trx) => {
+    const p = await paletConEtiqueta(trx, paletId);
+    await trx('palets').where({ id: p.id }).update({ etiqueta_pendiente: false, etiqueta_impresa_at: trx.fn.now(), etiqueta_impresa_por: usuarioId, updated_at: trx.fn.now() });
+    await auditar(trx, { usuarioId, accion: 'editar', entidad: 'palet', entidadId: p.id, motivo: p.etiqueta_impresa_at ? 'Etiqueta reimpresa' : 'Etiqueta impresa' });
+  });
+}
+
+/** Quien está al lado de la impresora avisa que no salió o salió mal: vuelve a la lista del encargado. */
+export async function pedirEtiqueta(db: Knex, usuarioId: string, paletId: string): Promise<void> {
+  await db.transaction(async (trx) => {
+    const p = await paletConEtiqueta(trx, paletId);
+    if (p.etiqueta_pendiente) return; // ya estaba pedida: tocar dos veces no cambia nada
+    await trx('palets').where({ id: p.id }).update({ etiqueta_pendiente: true, updated_at: trx.fn.now() });
+    await auditar(trx, { usuarioId, accion: 'editar', entidad: 'palet', entidadId: p.id, motivo: 'Etiqueta pedida de nuevo' });
   });
 }
 
@@ -155,10 +201,12 @@ export async function trazabilidad(db: Knex, paletId: string) {
     .join('variantes as v', 'v.id', 'pa.variante_id')
     .join('usuarios as u', 'u.id', 'pa.usuario_id')
     .leftJoin('usuarios as ua', 'ua.id', 'pa.anulado_por')
+    .leftJoin('usuarios as ui', 'ui.id', 'pa.etiqueta_impresa_por')
     .where('pa.id', paletId)
     .first(
       'pa.id', 'pa.numero', 'pa.ancho', 'pa.largo', 'pa.alto', 'pa.paquetes', 'pa.vehiculo', 'pa.destino', 'pa.notas', 'pa.created_at as armadoAt',
       'pa.anulado_at as anuladoAt', 'pa.motivo_anulacion as motivoAnulacion', 'ua.nombre as anuladoPor', 'u.nombre as armadoPor',
+      'pa.suelto', 'pa.etiqueta_pendiente as etiquetaPendiente', 'pa.etiqueta_impresa_at as etiquetaImpresaAt', 'ui.nombre as etiquetaImpresaPor',
       'v.id as varianteId', 'v.codigo', 'v.nombre as variante', 'v.color_hex as colorHex', 'v.tamano', 'v.maples_por_paquete as maplesPorPaquete',
     );
   if (!palet) throw new NotFoundError('No encontramos ese palet');
